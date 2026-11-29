@@ -4,6 +4,8 @@ from pathlib import Path
 
 from flask import Flask
 
+from globalsim.persistence.network_json import load_network
+
 from globalsim.routes.clients import blueprint as clients_blueprint
 from globalsim.routes.countries import blueprint as countries_blueprint
 from globalsim.routes.trip_planner import create_trip_planner_blueprint
@@ -22,6 +24,7 @@ def create_app(config=None):
         COUNTRIES_PATH=Path(__file__).parent / "data" / "countries.json",
         CLIENTS_PATH=Path(__file__).parent / "data" / "clients.json",
         PACKAGES_PATH=Path(__file__).parent / "data" / "packages.json",
+        NETWORK_PATH=Path(__file__).parent / "data" / "network.json",
     )
 
     if config:
@@ -37,6 +40,10 @@ def create_app(config=None):
 
     app.extensions["packages"] = PackageService(
         app.config["PACKAGES_PATH"]
+    )
+
+    app.extensions["graph"] = load_network(
+        app.config["NETWORK_PATH"]
     )
 
     app.extensions["trip_planner"] = TripPlannerService(
