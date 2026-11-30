@@ -208,3 +208,45 @@ class Graph:
 
     def edge_count(self):
         return self._graph.ecount()
+
+    def dijkstra(self, origin, destination):
+        """Retorna o caminho de menor latência e o total em milissegundos.
+
+        Levanta ValueError para códigos inválidos ou ausentes do grafo.
+        Retorna None quando os países existem, mas não há caminho entre eles.
+        """
+        from heapq import heappop, heappush
+
+        origin = normalize_code(origin)
+        destination = normalize_code(destination)
+        for code in (origin, destination):
+            if not self.has_vertex(code):
+                raise ValueError(f"O país {code} não existe no grafo.")
+
+        distances = {origin: 0}
+        predecessors = {}
+        pending = [(0, origin)]
+
+        while pending:
+            distance, current = heappop(pending)
+            if distance != distances[current]:
+                continue
+            if current == destination:
+                break
+
+            for neighbor in self.neighbors(current):
+                candidate = distance + self.get_weight(current, neighbor)
+                if candidate < distances.get(neighbor, float("inf")):
+                    distances[neighbor] = candidate
+                    predecessors[neighbor] = current
+                    heappush(pending, (candidate, neighbor))
+
+        if destination not in distances:
+            return None
+
+        path = [destination]
+        while path[-1] != origin:
+            path.append(predecessors[path[-1]])
+        path.reverse()
+
+        return {"caminho": path, "latencia_total": distances[destination]}
