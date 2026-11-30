@@ -1,0 +1,49 @@
+{
+    "vertices": [
+        "BR",
+        "PT",
+        "ES",
+        "FR",
+        "IT",
+        "US",
+        "CA",
+        "JP"
+    ],
+    "arestas": [
+        {
+            "origem": "BR",
+            "destino": "US",
+            "peso": 80
+        },
+        {
+            "origem": "BR",
+            "destino": "PT",
+            "peso": 120
+        },
+        {
+            "origem": "PT",
+            "destino": "ES",
+            "peso": 30
+        },
+        {
+            "origem": "PT",
+            "destino": "FR",
+            "peso": 40
+        },
+        {
+            "origem": "FR",
+            "destino": "IT",
+            "peso": 25
+        },
+        {
+            "origem": "US",
+            "destino": "CA",
+            "peso": 20
+        },
+        {
+            "origem": "CA",
+            "destino": "JP",
+            "peso": 110
+        }
+    ]
+}
