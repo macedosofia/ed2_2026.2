@@ -51,6 +51,74 @@
     </ul>
 </section>
 
+<section aria-labelledby="connectivity">
+    <h2 id="connectivity">Conectividade do roteiro</h2>
+
+    {% if result.conectividade.status == "indisponivel" %}
+        <p>Consulta de conectividade indisponível.</p>
+    {% else %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Origem</th>
+                    <th>Destino</th>
+                    <th>Caminho de menor latência</th>
+                    <th>Latência</th>
+                    <th>Situação</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for segment in result.conectividade.trechos %}
+                <tr>
+                    <td>{{ segment.origem }}</td>
+                    <td>{{ segment.destino }}</td>
+                    <td>
+                        {% if segment.status == "conectado" %}
+                            {{ segment.caminho | join(' → ') }}
+                        {% else %}
+                            Indisponível
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if segment.latencia_total is not none %}
+                            {{ segment.latencia_total }} ms
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if segment.status == "conectado" %}
+                            Conectado
+                        {% elif segment.status == "pais_ausente" %}
+                            País ausente no grafo
+                        {% else %}
+                            Sem conexão
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if result.conectividade.status == "conectado" %}
+            <p class="message success">
+                Latência total do roteiro:
+                {{ result.conectividade.latencia_total }} ms.
+            </p>
+        {% else %}
+            <p class="message error">
+                O roteiro possui trechos sem conectividade.
+                Não foi possível calcular a latência total.
+            </p>
+        {% endif %}
+    {% endif %}
+
+    <p>
+        Os caminhos representam a conectividade da rede
+        internacional simulada e não rotas físicas de viagem.
+    </p>
+</section>
+
 <section aria-labelledby="recommendation">
     <h2 id="recommendation">Recomendação</h2>
     {% if result.pacote_recomendado %}
