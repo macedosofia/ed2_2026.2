@@ -8,6 +8,7 @@ from globalsim.persistence.network_json import load_network
 
 from globalsim.routes.clients import blueprint as clients_blueprint
 from globalsim.routes.countries import blueprint as countries_blueprint
+from globalsim.routes.network import blueprint as network_blueprint
 from globalsim.routes.trip_planner import create_trip_planner_blueprint
 
 from globalsim.services.clients import ClientService
@@ -54,6 +55,7 @@ def create_app(config=None):
 
     app.register_blueprint(countries_blueprint)
     app.register_blueprint(clients_blueprint)
+    app.register_blueprint(network_blueprint)
 
     app.register_blueprint(
         create_trip_planner_blueprint(

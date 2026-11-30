@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}
+Rede Internacional - GlobalSIM
+{% endblock %}
+
+{% block content %}
+
+<h1>Rede internacional</h1>
+
+<p>
+    Visualize a infraestrutura de conexões internacionais
+    da GlobalSIM, representada por um grafo ponderado
+    e não direcionado.
+</p>
+
+<section>
+    <h2>Informações da rede</h2>
+
+    <dl>
+        <dt>Quantidade de países (vértices)</dt>
+        <dd>{{ vertex_count }}</dd>
+
+        <dt>Quantidade de conexões (arestas)</dt>
+        <dd>{{ edge_count }}</dd>
+
+        <dt>Tipo de grafo</dt>
+        <dd>Ponderado e não direcionado</dd>
+
+        <dt>Unidade dos pesos</dt>
+        <dd>Milissegundos (ms)</dd>
+    </dl>
+</section>
+
+<section>
+    <h2>Visualização do grafo</h2>
+
+    <img
+        src="{{ url_for('network.image') }}"
+        alt="Grafo da rede internacional com países,
+             conexões e respectivas latências."
+        style="max-width: 100%; height: auto;"
+    >
+
+    <p>
+        Os vértices representam os países.
+        As arestas representam as conexões internacionais
+        e seus pesos correspondem às latências.
+    </p>
+</section>
+
+<section>
+    <h2>Países presentes na rede</h2>
+
+    {% if vertices %}
+
+        <p>{{ vertices | join(', ') }}</p>
+
+    {% else %}
+
+        <p>Nenhum país presente na rede.</p>
+
+    {% endif %}
+</section>
+
+<section>
+    <h2>Conexões internacionais</h2>
+
+    {% if edges %}
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>País</th>
+                        <th>País conectado</th>
+                        <th>Latência</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for origin, destination, weight in edges %}
+
+                        <tr>
+                            <td>{{ origin }}</td>
+                            <td>{{ destination }}</td>
+                            <td>{{ weight }} ms</td>
+                        </tr>
+
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        </div>
+
+    {% else %}
+
+        <p>Nenhuma conexão cadastrada na rede.</p>
+
+    {% endif %}
+</section>
+
+<p>
+    <a href="{{ url_for('countries.index') }}">
+        Voltar para a página inicial
+    </a>
+</p>
+
+{% endblock %}
