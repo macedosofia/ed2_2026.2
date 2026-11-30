@@ -50,6 +50,7 @@ def create_app(config=None):
         country_service=app.extensions["countries"],
         package_service=app.extensions["packages"],
         client_service=app.extensions["clients"],
+        graph=app.extensions["graph"],
     )
 
     app.register_blueprint(countries_blueprint)
