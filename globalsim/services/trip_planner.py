@@ -5,10 +5,11 @@ from globalsim.models.country import normalize_code
 
 
 class TripPlannerService:
-    def __init__(self, country_service, package_service, client_service=None):
+    def __init__(self, country_service, package_service, client_service=None, graph=None):
         self._countries = country_service
         self._packages = package_service
         self._clients = client_service
+        self._graph = graph
 
     def recommend(self, origin, destinations, duration_days, data_gb, client_id=None):
         """Validate a trip and return its coverage and package recommendation."""
@@ -41,6 +42,8 @@ class TripPlannerService:
             destination_codes, missing_codes, duration_days, data_gb
         )
         client_status, client, current_package = self._lookup_client(client_id)
+        connectivity = self._calculate_connectivity(origin, destination_codes)
+
         return {
             "origem": origin,
             "destinos": coverage,
@@ -54,6 +57,51 @@ class TripPlannerService:
             "status_cliente": client_status,
             "cliente": client,
             "pacote_atual": current_package,
+            "conectividade": connectivity,
+        }
+
+    def _calculate_connectivity(self, origin, destinations):
+        if self._graph is None:
+            return {
+                "status": "indisponivel",
+                "trechos": [],
+                "latencia_total": None,
+            }
+
+        itinerary = [origin, *destinations]
+        segments = []
+        total_latency = 0
+        complete = True
+
+        for start, end in zip(itinerary, itinerary[1:]):
+            segment = {
+                "origem": start,
+                "destino": end,
+                "status": "sem_conexao",
+                "caminho": [],
+                "latencia_total": None,
+            }
+
+            if not self._graph.has_vertex(start) or not self._graph.has_vertex(end):
+                segment["status"] = "pais_ausente"
+                complete = False
+            else:
+                route = self._graph.dijkstra(start, end)
+
+                if route is None:
+                    complete = False
+                else:
+                    segment["status"] = "conectado"
+                    segment["caminho"] = route["caminho"]
+                    segment["latencia_total"] = route["latencia_total"]
+                    total_latency += route["latencia_total"]
+
+            segments.append(segment)
+
+        return {
+            "status": "conectado" if complete else "incompleto",
+            "trechos": segments,
+            "latencia_total": total_latency if complete else None,
         }
 
     def _recommend_package(self, destination_codes, missing_codes, duration_days, data_gb):
