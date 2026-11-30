@@ -2,6 +2,7 @@ from flask import (
     Blueprint,
     current_app,
     render_template,
+    request,
     send_file,
 )
 
@@ -30,7 +31,24 @@ def index():
 
 @blueprint.get("/network/image")
 def image():
-    buffer = render_graph(graph())
+    network = graph()
+
+    try:
+        if "path" in request.args:
+            path = request.args.getlist("path")
+
+            buffer = render_graph(
+                network,
+                path=path,
+            )
+        else:
+            buffer = render_graph(network)
+
+    except ValueError as error:
+        return render_template(
+            "error.html",
+            message=str(error),
+        ), 400
 
     return send_file(
         buffer,
