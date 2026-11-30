@@ -2,334 +2,202 @@
 
 **Status:** Escolhido pela equipe e aprovado pela professora.
 
-**Etapa atual.** O recomendador e o Blueprint estão integrados à aplicação Flask na Etapa 2.
+**Etapa atual:** Recomendador e Blueprint integrados ao Flask; conectividade com Grafo e Dijkstra implementada e validada em ambiente temporário. A integração definitiva à `dev` permanece pendente.
 
 ## 1. Visão geral
 
-O diferencial escolhido pela equipe consiste no desenvolvimento de um Planejador Multidestinos com Recomendação Automática de Pacotes eSIM.
-
-O usuário informa os países que pretende visitar, a duração da viagem e o consumo estimado de dados móveis. O GlobalSIM consulta a cobertura cadastrada nos destinos e, quando há uma opção elegível, recomenda um pacote para todo o roteiro.
-
-O diferencial será desenvolvido de maneira incremental, utilizando a
-Tabela Hash, a Árvore B e o Grafo implementados nas respectivas etapas
-do projeto.
+O Planejador Multidestinos auxilia o viajante na seleção de um único pacote eSIM compatível com os destinos, a duração da viagem e o consumo estimado. O diferencial integra progressivamente a Tabela Hash, a Árvore B e o Grafo do GlobalSIM.
 
 ## 2. Problema a ser resolvido
 
-Viajantes internacionais podem encontrar dificuldades para selecionar um pacote eSIM adequado, especialmente quando pretendem visitar múltiplos países.
+Uma consulta individual de cobertura não basta para selecionar um pacote que atenda a vários países, à franquia necessária e à duração da viagem. O planejador automatiza essa análise por critérios objetivos e informa a conectividade da rede simulada entre os países do roteiro.
 
-A escolha de um pacote exige considerar diferentes fatores:
+## 3. Funcionalidades
 
-- Cobertura disponível nos países de destino.
-- Quantidade de dados móveis necessária.
-- Duração total da viagem.
-- Franquia e validade dos pacotes disponíveis.
+### Etapa 2
 
-A consulta individual de cobertura não é suficiente para identificar automaticamente qual pacote atende a todas essas condições.
+- Informar origem, múltiplos destinos, duração e consumo estimado.
+- Consultar cobertura por destino e selecionar um pacote compatível com todo o roteiro.
+- Comparar franquias e validades, justificar a escolha e informar a ausência de opções.
+- Consultar opcionalmente o cliente pelo ID e apresentar seu eSIM e pacote atual.
 
-Assim, o planejador busca auxiliar o usuário na escolha de um pacote compatível com seu roteiro, apresentando uma recomendação baseada em critérios objetivos.
+### Etapa 3
 
-## 3. Funcionalidades da Etapa 2
-
-O planejador permite as seguintes operações.
-
-1. Informar múltiplos países de destino.
-2. Informar a duração total da viagem, em dias.
-3. Informar o consumo estimado de Internet, em GB.
-4. Verificar a cobertura disponível em cada país informado.
-5. Identificar os pacotes compatíveis com todos os destinos.
-6. Comparar a franquia e a validade dos pacotes elegíveis.
-7. Recomendar um pacote que atenda às necessidades informadas.
-8. Apresentar uma justificativa para a recomendação.
-9. Informar quando não existir um pacote compatível.
-10. Consultar um cliente por ID e mostrar seu eSIM e pacote atual para comparação.
+- Calcular caminhos de menor latência entre países consecutivos usando Dijkstra.
+- Exibir países intermediários, latências individuais e latência acumulada.
+- Informar países ausentes, trechos desconectados e indisponibilidade do Grafo.
+- Preservar a ordem do roteiro e a independência da recomendação de pacotes.
 
 ## 4. Entradas e saídas
 
 ### 4.1. Entradas
 
-O serviço recebe as instâncias por `TripPlannerService(country_service, package_service, client_service=None, graph=None)` e expõe `recommend(origin, destinations, duration_days, data_gb, client_id=None)`.
+`TripPlannerService(country_service, package_service, client_service=None, graph=None)` recebe os serviços compartilhados. O método público é `recommend(origin, destinations, duration_days, data_gb, client_id=None)`.
 
-| Campo | Entrada no serviço | Exemplo |
+| Campo | Contrato | Exemplo |
 |---|---|---|
-| Origem | Código de duas letras de A a Z | `"BR"` |
-| Destinos | Lista ou tupla ordenada com pelo menos um código | `["PT", "FR", "IT"]` |
-| Duração | Inteiro positivo em dias | `25` |
-| Consumo | `int`, `float` ou `Decimal` positivo e finito, em GB | `Decimal("8.5")` |
-| ID do cliente | Inteiro positivo ou `None` | `58372` |
+| Origem | Código ASCII de duas letras | `BR` |
+| Destinos | Lista ou tupla ordenada não vazia | `["PT", "FR", "IT"]` |
+| Duração | Inteiro positivo | `25` |
+| Consumo | int, float ou Decimal positivo e finito, em GB | `Decimal("8.5")` |
+| Cliente | ID inteiro positivo ou None | `58372` |
 
-O planejador remove espaços externos dos códigos e os converte em maiúsculas. Entre destinos duplicados, mantém a primeira ocorrência. A origem é validada pelo formato e incluída no resultado. A exigência de cobertura do pacote aplica-se aos destinos.
-
-O formulário separa destinos por vírgulas e converte os números antes de chamar o serviço. O consumo aceita `8,5` e `8.5` no formulário. A conversão para `Decimal` preserva a parte fracionária para a comparação com a franquia. Valores booleanos são inválidos nos campos numéricos.
+Os códigos são normalizados para maiúsculas, sem espaços externos. Destinos repetidos mantêm apenas a primeira ocorrência. A cobertura exigida para o pacote aplica-se aos destinos, não à origem nem aos países intermediários encontrados pelo Grafo. O formulário separa destinos por vírgulas e aceita consumo decimal com ponto ou vírgula. Valores booleanos são inválidos nos campos numéricos.
 
 ### 4.2. Saídas
 
-Entradas inválidas geram `ValueError` antes da consulta aos serviços. Para uma viagem válida, o serviço devolve um dicionário com os seguintes campos.
+Entradas inválidas geram `ValueError` antes das consultas.
 
 | Campos | Conteúdo |
 |---|---|
-| `origem`, `duracao_dias`, `consumo_gb` | Origem normalizada, duração e consumo em `Decimal` |
-| `destinos`, `destinos_sem_cobertura` | Destinos ordenados com `codigo`, `pais` (quando disponível) e `cobertura` booleana. A segunda lista contém os códigos sem cobertura. |
+| `origem`, `duracao_dias`, `consumo_gb` | Origem normalizada, duração e consumo em Decimal |
+| `destinos`, `destinos_sem_cobertura` | Destinos ordenados com código, país e cobertura; códigos ausentes |
 | `status` | `recomendado`, `sem_cobertura` ou `sem_pacote` |
-| `pacote_recomendado`, `justificativa` | Pacote selecionado (ou `None`) e explicação do resultado |
-| `cliente_id`, `status_cliente` | ID informado e situação da consulta. Os valores são `nao_informado`, `encontrado`, `nao_encontrado` ou `consulta_indisponivel`. |
-| `cliente`, `pacote_atual` | Dados do cliente e pacote associado, quando encontrados. Os campos indisponíveis recebem `None`. |
+| `pacote_recomendado`, `justificativa` | Pacote ou None e explicação |
+| `cliente_id`, `status_cliente` | ID e estado: `nao_informado`, `encontrado`, `nao_encontrado` ou `consulta_indisponivel` |
+| `cliente`, `pacote_atual` | Dados encontrados ou None |
+| `conectividade` | Status geral, trechos e latência total em ms ou None |
 
-O status da viagem independe do status da consulta ao cliente. Um ID inexistente é informado no resultado da viagem, e `consulta_indisponivel` indica que a instância foi configurada sem serviço de clientes.
+Cada trecho contém `origem`, `destino`, `status`, `caminho` e `latencia_total`. Os estados do trecho são `conectado`, `sem_conexao` e `pais_ausente`. O status geral é `conectado`, `incompleto` ou `indisponivel`. Sem Grafo, a lista de trechos é vazia; com qualquer trecho incompleto, a latência total é None. Os estados da recomendação, consulta ao cliente e conectividade são independentes.
 
 ## 5. Algoritmo de recomendação
 
-O sistema filtra e seleciona os pacotes com um algoritmo determinístico em Python e usa os dados já disponíveis no GlobalSIM.
+### 5.1. Cobertura
 
-### 5.1. Validação dos destinos
+`CountryService.find(codigo)` consulta a Tabela Hash para cada destino distinto. Se algum destino não possui cobertura cadastrada, a seleção retorna `sem_cobertura`.
 
-Após validar a viagem, o serviço chama `CountryService.find(codigo)` para cada destino normalizado. Se faltar cobertura em qualquer destino, o resultado lista todos os códigos ausentes e encerra a seleção com `sem_cobertura`.
+### 5.2. Elegibilidade
 
-### 5.2. Filtragem dos pacotes
+`PackageService.list_all()` fornece o catálogo. Um pacote deve cobrir todos os destinos e possuir franquia e validade iguais ou superiores ao consumo e à duração solicitados.
 
-Com todos os destinos cadastrados, o planejador usa o catálogo retornado por `PackageService.list_all()`. Um pacote é elegível quando satisfaz as três condições a seguir.
+### 5.3. Desempate
 
-1. Oferecer cobertura para todos os destinos informados.
-2. Possuir franquia de dados maior ou igual ao consumo estimado.
-3. Possuir validade maior ou igual à duração total da viagem.
+`min()` seleciona a menor chave `(dados_gb, validade_dias - duracao_dias, codigo)` entre os elegíveis. Não se trata de uma comparação de preços. A ordem do catálogo não altera o resultado. Se não houver opção, retorna `sem_pacote`.
 
-### 5.3. Seleção do pacote recomendado
+### 5.4. Catálogo
 
-Entre os pacotes elegíveis, o planejador escolhe o mínimo pela seguinte ordem de prioridade.
-
-1. Menor franquia de dados que ainda atenda ao consumo estimado.
-2. Menor validade excedente em relação à duração da viagem.
-3. Menor código identificador do pacote, em caso de empate.
-
-Em uma passagem pelos candidatos do catálogo, `min()` compara a chave `(dados_gb, validade_dias - duracao_dias, codigo)`. A recomendação independe da ordem do catálogo. A justificativa informa o pacote, os destinos cobertos, a franquia, o consumo estimado, a validade, a duração e os critérios usados na escolha.
-
-### 5.4. Ausência de pacote compatível
-
-Se os destinos tiverem cobertura, mas nenhum pacote atender ao roteiro, o resultado é `sem_pacote` e inclui a mensagem de ausência de opção compatível.
-
-### 5.5. Dados dos pacotes
-
-O serviço de pacotes carrega o catálogo em `globalsim/data/packages.json`, com código, nome, franquia, validade e lista de países. Os pacotes Europa cobrem PT, ES, FR e IT. Os pacotes América cobrem BR, US e CA. O Global cobre os oito países da base. O catálogo simula disponibilidade e inclui apenas os campos usados pela aplicação.
+`globalsim/data/packages.json` contém código, nome, franquia, validade e países. Os pacotes Europa cobrem PT, ES, FR e IT; os América cobrem BR, US e CA; o Global cobre os oito países cadastrados.
 
 ## 6. Exemplo de funcionamento
 
-O exemplo usa Brasil como origem, Portugal, França e Itália como destinos, 25 dias de viagem e consumo estimado de 8 GB. Execute a partir da raiz do repositório.
+Na versão integrada com Grafo e Dijkstra, execute a partir da raiz:
 
 ```python
-from globalsim.services.countries import CountryService
-from globalsim.services.packages import PackageService
-from globalsim.services.trip_planner import TripPlannerService
+from globalsim.app import create_app
 
-planner = TripPlannerService(CountryService("globalsim/data/countries.json"), PackageService())
+app = create_app()
+planner = app.extensions["trip_planner"]
 result = planner.recommend("BR", ["PT", "FR", "IT"], 25, 8)
-package = result["pacote_recomendado"]
-print(package["codigo"], package["nome"])
-print(result["justificativa"])
+print(result["pacote_recomendado"]["nome"])
+print(result["conectividade"])
 ```
 
-### 6.1. Verificação de cobertura
-
-Na base atual, os três destinos constam na Tabela Hash.
-
-| País | Cobertura |
-|---|---|
-| Portugal | Disponível |
-| França | Disponível |
-| Itália | Disponível |
-
-### 6.2. Comparação dos pacotes
-
-Europa Basic, Europa Plus e Global oferecem cobertura nos três destinos do exemplo.
-
-| Pacote | Dados | Validade | Elegível |
-|---|---|---|---|
+| Pacote | Franquia | Validade | Elegível |
+|---|---:|---:|---|
 | Europa Basic | 5 GB | 15 dias | Não |
 | Europa Plus | 10 GB | 30 dias | Sim |
 | Global | 20 GB | 30 dias | Sim |
 
-O pacote Europa Basic não atende à franquia e à validade necessárias.
+**Recomendação:** Europa Plus (102), por possuir a menor franquia suficiente entre os elegíveis. Portugal, França e Itália têm cobertura cadastrada.
 
-Os pacotes Europa Plus e Global atendem aos requisitos.
-
-### 6.3. Resultado da recomendação
-
-**Pacote recomendado — Europa Plus (102)**
-
-Os três destinos são atendidos por 10 GB com validade de 30 dias. Essa é a menor franquia entre os pacotes elegíveis para o exemplo.
-
-## 7. Integração com as estruturas de dados
-
-### 7.1. Etapa 1 — Tabela Hash
-
-O `CountryService.find()` consulta os registros da Tabela Hash já carregada em memória. Cada destino distinto gera uma busca e é incluído no resultado, inclusive quando falta cobertura.
-
-### 7.2. Etapa 2 — Árvore B
-
-Com um ID informado e o serviço de clientes configurado, o planejador usa `ClientService.find()`, que busca o cliente na Árvore B. Se o registro tiver um código de pacote associado, `PackageService.find()` recupera o pacote atual para comparação com a recomendação. O formulário informa quando faltam eSIM, associação ou registro do pacote no catálogo. A busca tem o mesmo comportamento para clientes ativos e inativos.
-
-O planejador acessa os serviços por operações de leitura. Os registros de países, clientes e pacotes são preservados, assim como seus arquivos JSON.
-
-### ### 7.3. Etapa 3 — Grafo e Dijkstra
-
-O Grafo representa a rede internacional simulada do GlobalSIM, com países como vértices e conexões como arestas ponderadas. Os pesos representam as latências simuladas em milissegundos.
-
-O TripPlannerService recebe a instância compartilhada do Grafo por injeção de dependência. Na integração validada, essa instância é carregada pelo Flask a partir do arquivo network.json.
-
-O método _calculate_connectivity() organiza a origem e os destinos em um roteiro ordenado. Para cada par consecutivo de países, verifica a existência dos vértices e executa o algoritmo de Dijkstra para identificar o caminho de menor latência.
-
-O resultado apresenta os países intermediários, a latência individual de cada trecho e a latência acumulada do roteiro quando todos os trechos possuem conectividade.
-
-A ordem dos destinos é preservada. O sistema não tenta otimizar a ordem de visitação dos países.
-
-Os estados de conectividade dos trechos são conectado, sem_conexao e pais_ausente. O resultado geral pode ser conectado, incompleto ou indisponivel.
-
-A cobertura comercial dos pacotes e a conectividade da rede são analisadas separadamente. A ausência de conectividade não impede a recomendação de um pacote elegível.
-
-Os caminhos representam conexões da rede simulada, não rotas físicas de viagem.
-
-#### Exemplo de conectividade
-
-| Trecho | Caminho | Latência |
+| Trecho | Caminho | Latência simulada |
 |---|---|---:|
 | BR → PT | BR → PT | 120 ms |
 | PT → FR | PT → FR | 40 ms |
 | FR → IT | FR → IT | 25 ms |
 | Total | BR → PT → FR → IT | 185 ms |
 
-Para uma viagem de 25 dias com consumo estimado de 8 GB, o pacote recomendado permanece Europa Plus (102).
+## 7. Integração com as estruturas de dados
 
-A integração foi validada em um ambiente temporário com o Grafo e Dijkstra reais, totalizando 312 testes aprovados. A incorporação definitiva à branch dev depende da integração das funcionalidades de Grafo e Dijkstra desenvolvidas pela equipe.
-### 7.4. Registro do Blueprint
+### 7.1. Tabela Hash
 
-O Blueprint atende a `GET /trip-planner` e `POST /trip-planner`. O GET exibe o formulário e o POST apresenta o resultado na mesma página. Entradas inválidas recebem HTTP 400. Consultas válidas, incluindo as sem recomendação, recebem HTTP 200.
+`CountryService.find()` consulta a estrutura carregada em memória. Cada destino normalizado gera uma busca, inclusive quando não está cadastrado. A Hash é usada para cobertura, não para calcular caminhos.
 
-A [fábrica Flask](../globalsim/app.py) cria o `TripPlannerService` com os mesmos serviços de países, clientes e pacotes usados pelo restante da aplicação e registra o Blueprint. O menu usa o endpoint `trip_planner.plan_trip`.
+### 7.2. Árvore B
 
-Para demonstrar o formulário, inicie a aplicação conforme o [guia da Etapa 2](stage2_delivery.md#execução-e-testes) e abra [http://127.0.0.1:5000/trip-planner](http://127.0.0.1:5000/trip-planner).
+`ClientService.find()` usa o ID do cliente como chave na Árvore B. Após a correção da Etapa 2, o valor armazenado na árvore corresponde à posição do registro no array de clientes. O serviço recupera o registro por acesso direto à posição, sem busca sequencial. O pacote atual é consultado por `PackageService.find()` quando há associação. A consulta é opcional e não modifica os registros; o comportamento de busca é o mesmo para clientes ativos e inativos.
+
+### 7.3. Grafo e Dijkstra
+
+O Grafo ponderado e não direcionado representa a rede simulada. Países são vértices e conexões são arestas com pesos positivos em milissegundos. O Flask carrega `network.json` na inicialização e, na versão integrada, injeta `app.extensions["graph"]` no `TripPlannerService`.
+
+`_calculate_connectivity()` cria a sequência `[origin, *destinations]`. A operação `zip(itinerary, itinerary[1:])` forma os pares consecutivos. Para cada trecho, `has_vertex()` verifica os extremos; se existirem, `dijkstra()` retorna caminho e latência ou None quando não há conexão. Um trecho com origem igual ao destino possui latência zero. O total é publicado somente quando todos os trechos estão conectados.
+
+A conectividade não interfere nos critérios de elegibilidade dos pacotes. Dijkstra não reorganiza a ordem da viagem nem calcula trajetos físicos. Os caminhos podem incluir países intermediários que não são destinos comerciais do pacote.
+
+### 7.4. Flask e Blueprint
+
+`globalsim/app.py` inicializa os serviços compartilhados e registra o Blueprint. `globalsim/routes/trip_planner.py` atende GET e POST em `/trip-planner`; GET exibe o formulário, POST converte e valida entradas e chama o serviço. Entradas inválidas recebem HTTP 400; consultas válidas recebem HTTP 200, mesmo sem recomendação. `globalsim/templates/trip_planner.html` apresenta resultados sem executar Dijkstra. O menu utiliza `trip_planner.plan_trip`.
 
 ## 8. Diferencial em relação aos requisitos obrigatórios
 
-O enunciado prevê consultas individuais de cobertura e uma consulta integrada entre cliente, país, pacote e rede.
-
-Na Etapa 2, o diferencial amplia a consulta individual de cobertura em cinco operações.
-
-- Analisar múltiplos destinos em uma única operação.
-- Considerar a duração e o consumo estimado de uma viagem.
-- Comparar diferentes pacotes eSIM.
-- Selecionar automaticamente um pacote compatível.
-- Justificar a recomendação utilizando critérios objetivos.
-
-A conectividade entre os trechos é parte da Etapa 3. A cobertura de cada destino e os dados do cliente já usam a Tabela Hash e a Árvore B, respectivamente.
+A consulta integrada individual é ampliada para um roteiro com múltiplos destinos, seleção automática de pacote por consumo e duração, justificativa da recomendação e análise de menor latência para cada trecho. A funcionalidade reutiliza as estruturas obrigatórias e não reimplementa os algoritmos dos colegas.
 
 ## 9. Escopo e limitações
 
-A primeira versão é consultiva e recomenda um único pacote do catálogo simulado para toda a viagem. O roteiro segue a ordem informada pelo viajante após a normalização. Compra, pagamento, combinação de pacotes e consulta a operadoras reais ficam fora do escopo. A conectividade da rede segue o planejamento da Etapa 3.
+O planejador é consultivo, recomenda um único pacote e não modifica automaticamente o pacote contratado. Os destinos duplicados são eliminados preservando a primeira ocorrência. As latências e coberturas são simuladas; não representam medições ou ofertas reais. Compra, pagamento, combinação de pacotes, otimização da ordem de visita e consulta a operadoras reais estão fora do escopo.
 
-## 10. Critérios de aceite
-
-Os testes da Etapa 2 exercitam a validação de entradas, a cobertura, a escolha do pacote, a busca de cliente e a preservação dos registros.
+## 10. Critérios de aceite e testes
 
 | Cenário | Resultado esperado |
 |---|---|
-| Todos os destinos possuem cobertura | Prosseguir com a análise dos pacotes |
-| Destino sem cobertura cadastrada | Informar o destino não atendido |
-| Pacote com dados insuficientes | Descartar o pacote |
-| Pacote com validade insuficiente | Descartar o pacote |
-| Pacote sem cobertura em todos os destinos | Descartar o pacote |
-| Dois ou mais pacotes elegíveis | Aplicar os critérios de seleção |
-| Nenhum pacote elegível | Informar ausência de recomendação |
-| Cliente cadastrado na Árvore B | Recuperar seus dados |
-| Cliente inexistente | Informar que não foi encontrado |
-| Entrada inválida | Informar o campo inválido e apresentar HTTP 400 na Web |
-| Rota existente no Grafo (Etapa 3) | Apresentar caminho e latência |
-| Rota inexistente no Grafo (Etapa 3) | Informar ausência de conectividade |
+| Destinos com cobertura | Analisar catálogo |
+| Destino ausente na Hash | `sem_cobertura` |
+| Franquia, validade ou cobertura insuficiente | Descartar pacote |
+| Vários elegíveis | Aplicar desempate determinístico |
+| Nenhum elegível | `sem_pacote` |
+| Cliente cadastrado ou ausente | Recuperar registro ou informar ausência |
+| Entrada inválida | ValueError / HTTP 400 |
+| Rota existente | Caminho e latência |
+| Rota inexistente | `sem_conexao`, total None |
+| País ausente no Grafo | `pais_ausente`, total None |
+| Grafo não configurado | `indisponivel` |
+| Origem igual ao destino | Latência zero |
 
-Os testes de `tests/test_trip_planner.py` usam os serviços sobre arquivos temporários. Eles verificam a seleção com diferentes ordens do catálogo, os contadores de buscas na Hash e na Árvore B e a integridade dos registros e arquivos. [`tests/test_trip_planner_routes.py`](../tests/test_trip_planner_routes.py) usa a fábrica da aplicação e `app.test_client()` para verificar GET e POST. [`tests/test_stage2_integration.py`](../tests/test_stage2_integration.py) verifica o menu, a recomendação e o uso dos serviços compartilhados.
+Testes anteriores: `test_trip_planner.py`, `test_trip_planner_routes.py` e `test_stage2_integration.py`.
 
-Com as dependências de `requirements.txt` instaladas, execute a suíte completa.
+Novos testes da Etapa 3:
+
+- `tests/test_trip_planner_connectivity.py`: 7 testes unitários com simulações.
+- `tests/test_trip_planner_connectivity_routes.py`: 6 testes de interface com simulações.
+- `tests/test_trip_planner_graph_integration.py`: 8 testes com Grafo e Dijkstra reais, preservados na integração local.
+
+Em 30/11/2026, foram aprovados 253 testes na feature e 312 na combinação temporária com Grafo e Dijkstra (21 novos testes do diferencial). O commit local `bd88d53` preserva a integração efetiva. Os testes HTTP passaram; a conferência visual da Etapa 3 ainda não foi registrada. A suíte deverá ser repetida após incorporar as dependências definitivas, inclusive eventuais contribuições adicionais dos colegas.
 
 ```bash
 python -m unittest discover -s tests -v
 python -m unittest discover -s tests -q
 ```
 
-## 11. Cronograma de implementação
+## 11. Cronograma
 
-| Etapa | Entrega prevista | Prazo |
+| Etapa | Entrega | Prazo |
 |---|---|---|
-| 1 | Documentação do diferencial e integração planejada | 20/10/2026 |
-| 2 | Recomendador funcional e integração com clientes | 24/11/2026 |
-| 3 | Integração com Grafo e conectividade do roteiro | 01/12/2026 |
+| 1 | Proposta do diferencial | 20/10/2026 |
+| 2 | Recomendador e clientes | 24/11/2026 |
+| 3 | Grafo e conectividade | 01/12/2026 |
 
 ## 12. Decisão da equipe
 
-**Diferencial escolhido:**
-Planejador Multidestinos com Recomendação Automática de Pacotes eSIM.
+**Diferencial escolhido:** Planejador Multidestinos com Recomendação Automática de Pacotes eSIM.
 
-**Situação da decisão:**
-Escolha confirmada internamente pela equipe.
+**Justificativa:** aplicação prática das três estruturas exigidas, com complexidade compatível com o prazo.
 
-**Justificativa:**
-A proposta apresenta uma aplicação prática para o GlobalSIM, permite integrar as três estruturas de dados exigidas pela disciplina e possui complexidade compatível com o prazo de desenvolvimento.
+**Submissão:** outubro de 2026; proposta aprovada pela professora. Alternativa de reserva não definida. A distribuição formal de responsabilidades deve ser confirmada pela equipe.
 
-**Alternativa de reserva:**
-A definir, caso seja solicitada uma alternativa pela professora.
+## 13. Checklist
 
-**Responsáveis:**
-A distribuição específica das atividades do diferencial será confirmada pela equipe, respeitando o cronograma geral do projeto.
-
-**Submissão à professora:**
-Proposta enviada em outubro de 2026.
-
-**Aprovação da professora:**
-Proposta aprovada pela professora.
-
-**Situação da implementação:**
-Recomendador, consulta opcional de cliente e Blueprint estão disponíveis na aplicação principal. A conectividade do roteiro está prevista para a Etapa 3.
-
-## 13. Checklist de acompanhamento
-
-### Definição
-
-- [x] Documentar uma proposta inicial de recomendação de pacotes.
-- [x] Descrever o problema, as entradas e as saídas esperadas.
-- [x] Descrever a integração com Hash, Árvore B e Grafo.
-- [x] Registrar cenários iniciais de teste.
-- [x] Confirmar o diferencial escolhido pela equipe.
-- [x] Registrar a decisão e justificar sua relevância.
-- [x] Definir um escopo mínimo sem dependências externas obrigatórias.
-- [x] Registrar os critérios de recomendação e desempate adotados na Etapa 2.
-- [x] Definir a cobertura geográfica no catálogo de pacotes.
-- [ ] Definir a alternativa de reserva, se necessária.
-- [ ] Registrar a divisão de responsabilidades.
-
-### Entrega da Etapa 1
-
-- [x] Escolher o diferencial da equipe.
-- [x] Documentar o problema e a solução proposta.
-- [x] Descrever a integração com Hash, Árvore B e Grafo.
-- [x] Submeter a proposta à professora.
-- [x] Incorporar a descrição do diferencial ao README.
-- [x] Integrar a documentação inicial à branch dev.
-- [x] Registrar a aprovação da professora.
-- [ ] Atualizar o documento caso a professora solicite alterações.
-
-### Entrega da Etapa 2
-
-- [x] Implementar o algoritmo de recomendação.
-- [x] Implementar e testar o formulário de planejamento.
-- [x] Integrar a consulta de cobertura pela Hash.
-- [x] Integrar a consulta opcional de cliente pela Árvore B.
-- [x] Atualizar a documentação da Etapa 2.
-- [x] Registrar o Blueprint e o link de navegação na aplicação principal.
-
-### Etapa 3
-
-- [ ] Integrar as rotas de menor latência pelo Grafo.
-- [ ] Atualizar a documentação final.
+- [x] Proposta definida, submetida e aprovada.
+- [x] Critérios de recomendação documentados.
+- [x] Tabela Hash, Árvore B e Blueprint integrados na Etapa 2.
+- [x] Cálculo e exibição de conectividade implementados.
+- [x] Dijkstra integrado em ambiente temporário.
+- [x] 21 novos testes do diferencial; 312 aprovados na combinação temporária.
+- [x] Documentação técnica atualizada.
+- [ ] Confirmar demonstração visual da Etapa 3.
+- [ ] Incorporar dependências e commit de integração à feature definitiva.
+- [ ] Reexecutar suíte final e abrir Pull Request para dev.
 
 ## 14. Observações
 
-As regras e os exemplos documentados representam a implementação da Etapa 2. Ajustes acordados na revisão devem ser registrados pela equipe.
-
-A prioridade do projeto continuará sendo a implementação correta das estruturas de dados obrigatórias e sua integração com Flask.
+As regras da Etapa 2 foram preservadas. O resultado de 312 testes refere-se à integração temporária, não à dev. Consulte [o guia de entrega do diferencial](stage3_delivery.md) e [o guia da Etapa 2](stage2_delivery.md).
