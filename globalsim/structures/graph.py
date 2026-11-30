@@ -1,3 +1,5 @@
+from collections import deque
+
 import igraph as ig
 
 from globalsim.models.country import normalize_code
@@ -118,6 +120,81 @@ class Graph:
             self._graph.vs[index]["name"]
             for index in indices
         ]
+
+    def bfs(self, origin, destination=None):
+        """Visita os países alcançáveis em ordem de distância em conexões.
+
+        Sem destino, retorna a lista na ordem de visita. Com destino, retorna
+        o caminho com menos conexões e sua contagem, ou None se não houver rota.
+        """
+        origin, destination = self._traversal_endpoints(origin, destination)
+        predecessors = {origin: None}
+        queue = deque([origin])
+
+        while queue:
+            current = queue.popleft()
+            if current == destination:
+                break
+
+            for neighbor in self.neighbors(current):
+                if neighbor not in predecessors:
+                    predecessors[neighbor] = current
+                    queue.append(neighbor)
+
+        return self._traversal_result(predecessors, destination)
+
+    def dfs(self, origin, destination=None):
+        """Explora cada ramo da rede em profundidade.
+
+        Sem destino, retorna a lista na ordem de visita. Com destino, retorna
+        o primeiro caminho encontrado e sua contagem, ou None se não houver rota.
+        """
+        origin, destination = self._traversal_endpoints(origin, destination)
+        predecessors = {}
+        stack = [(origin, None)]
+
+        while stack:
+            current, parent = stack.pop()
+            if current in predecessors:
+                continue
+
+            predecessors[current] = parent
+            if current == destination:
+                break
+
+            # Empilha em ordem inversa para visitar o primeiro vizinho antes dos demais.
+            for neighbor in reversed(self.neighbors(current)):
+                if neighbor not in predecessors:
+                    stack.append((neighbor, current))
+
+        return self._traversal_result(predecessors, destination)
+
+    def _traversal_endpoints(self, origin, destination):
+        origin = normalize_code(origin)
+        if destination is not None:
+            destination = normalize_code(destination)
+
+        for code in (origin, destination):
+            if code is not None and not self.has_vertex(code):
+                raise ValueError(f"O país {code} não existe no grafo.")
+
+        return origin, destination
+
+    @staticmethod
+    def _traversal_result(predecessors, destination):
+        if destination is None:
+            return list(predecessors)
+        if destination not in predecessors:
+            return None
+
+        path = []
+        current = destination
+        while current is not None:
+            path.append(current)
+            current = predecessors[current]
+        path.reverse()
+
+        return {"caminho": path, "conexoes": len(path) - 1}
 
     def get_weight(self, origin, destination):
         edge_id = self._edge_id(origin, destination)
