@@ -20,16 +20,13 @@ class ConnectivityService:
         origin = normalize_code(origin)
         destination = normalize_code(destination)
 
-        # Consulta pela Árvore B.
         client = self.client_service.find(client_id)
 
         if client is None:
             raise LookupError("Cliente não encontrado.")
 
-        # Consulta pela Tabela Hash.
         country = self.country_service.find(destination)
 
-        # Identificação do pacote contratado.
         package = None
         package_covered = None
 
@@ -41,14 +38,12 @@ class ConnectivityService:
         if package is not None:
             package_covered = destination in package["paises"]
 
-        # Verificação dos vértices.
         missing_vertices = []
 
         for code in dict.fromkeys((origin, destination)):
             if not self.graph.has_vertex(code):
                 missing_vertices.append(code)
 
-        # Cálculo da rota de menor latência.
         route = None
 
         if not missing_vertices:
