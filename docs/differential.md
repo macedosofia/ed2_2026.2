@@ -48,7 +48,7 @@ O planejador permite as seguintes operações.
 
 ### 4.1. Entradas
 
-O serviço recebe as instâncias por `TripPlannerService(country_service, package_service, client_service=None)` e expõe `recommend(origin, destinations, duration_days, data_gb, client_id=None)`.
+O serviço recebe as instâncias por `TripPlannerService(country_service, package_service, client_service=None, graph=None)` e expõe `recommend(origin, destinations, duration_days, data_gb, client_id=None)`.
 
 | Campo | Entrada no serviço | Exemplo |
 |---|---|---|
@@ -169,23 +169,36 @@ Com um ID informado e o serviço de clientes configurado, o planejador usa `Clie
 
 O planejador acessa os serviços por operações de leitura. Os registros de países, clientes e pacotes são preservados, assim como seus arquivos JSON.
 
-### 7.3. Etapa 3 — Grafo (previsto)
+### ### 7.3. Etapa 3 — Grafo e Dijkstra
 
-O Grafo representará a rede internacional simulada do GlobalSIM,
-com países como vértices e conexões como arestas ponderadas.
+O Grafo representa a rede internacional simulada do GlobalSIM, com países como vértices e conexões como arestas ponderadas. Os pesos representam as latências simuladas em milissegundos.
 
-Os pesos representarão as latências simuladas das conexões.
+O TripPlannerService recebe a instância compartilhada do Grafo por injeção de dependência. Na integração validada, essa instância é carregada pelo Flask a partir do arquivo network.json.
 
-O planejador utilizará o algoritmo de Dijkstra para calcular rotas de menor latência entre os destinos informados pelo usuário.
+O método _calculate_connectivity() organiza a origem e os destinos em um roteiro ordenado. Para cada par consecutivo de países, verifica a existência dos vértices e executa o algoritmo de Dijkstra para identificar o caminho de menor latência.
 
-A ordem dos países será definida pelo roteiro do usuário.
+O resultado apresenta os países intermediários, a latência individual de cada trecho e a latência acumulada do roteiro quando todos os trechos possuem conectividade.
 
-O sistema calculará a conectividade para cada trecho do roteiro, sem tentar otimizar a ordem de visitação dos países.
+A ordem dos destinos é preservada. O sistema não tenta otimizar a ordem de visitação dos países.
 
-Caso não exista caminho entre dois destinos, o sistema deverá informar a indisponibilidade de conectividade naquele trecho.
+Os estados de conectividade dos trechos são conectado, sem_conexao e pais_ausente. O resultado geral pode ser conectado, incompleto ou indisponivel.
 
-A verificação de cobertura e a existência de caminhos no Grafo serão tratadas como informações distintas.
+A cobertura comercial dos pacotes e a conectividade da rede são analisadas separadamente. A ausência de conectividade não impede a recomendação de um pacote elegível.
 
+Os caminhos representam conexões da rede simulada, não rotas físicas de viagem.
+
+#### Exemplo de conectividade
+
+| Trecho | Caminho | Latência |
+|---|---|---:|
+| BR → PT | BR → PT | 120 ms |
+| PT → FR | PT → FR | 40 ms |
+| FR → IT | FR → IT | 25 ms |
+| Total | BR → PT → FR → IT | 185 ms |
+
+Para uma viagem de 25 dias com consumo estimado de 8 GB, o pacote recomendado permanece Europa Plus (102).
+
+A integração foi validada em um ambiente temporário com o Grafo e Dijkstra reais, totalizando 312 testes aprovados. A incorporação definitiva à branch dev depende da integração das funcionalidades de Grafo e Dijkstra desenvolvidas pela equipe.
 ### 7.4. Registro do Blueprint
 
 O Blueprint atende a `GET /trip-planner` e `POST /trip-planner`. O GET exibe o formulário e o POST apresenta o resultado na mesma página. Entradas inválidas recebem HTTP 400. Consultas válidas, incluindo as sem recomendação, recebem HTTP 200.
