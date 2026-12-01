@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}
+Consulta de Conectividade - GlobalSIM
+{% endblock %}
+
+{% block content %}
+
+<h1>Consulta de conectividade</h1>
+
+<p>
+    Consulte os dados do cliente, o pacote contratado,
+    a cobertura do destino e a rota de menor latência
+    na rede internacional da GlobalSIM.
+</p>
+
+<form method="get"
+      action="{{ url_for('connectivity.index') }}">
+
+    <label for="client_id">ID do cliente</label>
+
+    <input
+        type="number"
+        id="client_id"
+        name="client_id"
+        min="1"
+        value="{{ search_id }}"
+        placeholder="58372"
+        required
+    >
+
+    <label for="origin">País de origem</label>
+
+    <input
+        type="text"
+        id="origin"
+        name="origin"
+        value="{{ origin }}"
+        placeholder="BR"
+        maxlength="2"
+        pattern="[A-Za-z]{2}"
+        required
+    >
+
+    <label for="destination">País de destino</label>
+
+    <input
+        type="text"
+        id="destination"
+        name="destination"
+        value="{{ destination }}"
+        placeholder="IT"
+        maxlength="2"
+        pattern="[A-Za-z]{2}"
+        required
+    >
+
+    <p>
+        <button type="submit">
+            Consultar conectividade
+        </button>
+
+        <a href="{{ url_for('connectivity.index') }}">
+            Limpar consulta
+        </a>
+    </p>
+
+</form>
+
+{% if result %}
+
+    <section>
+        <h2>Dados do cliente</h2>
+
+        <p>Consulta realizada pela Árvore B.</p>
+
+        <dl>
+            <dt>ID</dt>
+            <dd>{{ result.cliente.id }}</dd>
+
+            <dt>Cliente</dt>
+            <dd>{{ result.cliente.nome }}</dd>
+
+            <dt>E-mail</dt>
+            <dd>{{ result.cliente.email }}</dd>
+
+            <dt>eSIM</dt>
+            <dd>
+                {{ result.cliente.esim or 'Não associado' }}
+            </dd>
+
+            <dt>Status</dt>
+            <dd>{{ result.cliente.status | capitalize }}</dd>
+        </dl>
+
+        {% if not result.cliente.esim %}
+
+            <p class="message error">
+                O cliente não possui eSIM associado.
+            </p>
+
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Pacote contratado</h2>
+
+        {% if result.pacote %}
+
+            <dl>
+                <dt>Código</dt>
+                <dd>{{ result.pacote.codigo }}</dd>
+
+                <dt>Pacote</dt>
+                <dd>{{ result.pacote.nome }}</dd>
+
+                <dt>Dados</dt>
+                <dd>{{ result.pacote.dados_gb }} GB</dd>
+
+                <dt>Validade</dt>
+                <dd>{{ result.pacote.validade_dias }} dias</dd>
+            </dl>
+
+            {% if result.pacote_cobre_destino %}
+
+                <p class="message success">
+                    O país está incluído no pacote contratado.
+                </p>
+
+            {% else %}
+
+                <p class="message error">
+                    O país não está incluído no pacote contratado.
+                </p>
+
+            {% endif %}
+
+        {% elif result.cliente.pacote is none %}
+
+            <p>O cliente não possui pacote associado.</p>
+
+        {% else %}
+
+            <p class="message error">
+                O pacote associado não foi encontrado no catálogo.
+            </p>
+
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Cobertura do destino</h2>
+
+        <p>Consulta realizada pela Tabela Hash.</p>
+
+        {% if result.cobertura %}
+
+            <dl>
+                <dt>Destino</dt>
+
+                <dd>
+                    {{ result.pais.pais }}
+                    ({{ result.pais.codigo }})
+                </dd>
+
+                <dt>Região</dt>
+                <dd>{{ result.pais.regiao }}</dd>
+
+                <dt>Cobertura</dt>
+                <dd>Disponível</dd>
+
+                <dt>Operadora</dt>
+                <dd>{{ result.pais.operadora }}</dd>
+
+                <dt>Tecnologia</dt>
+                <dd>{{ result.pais.tecnologia }}</dd>
+            </dl>
+
+        {% else %}
+
+            <p class="message error">
+                Não existe cobertura cadastrada para
+                {{ result.destino }}.
+            </p>
+
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Rota de menor latência</h2>
+
+        <p>
+            Consulta realizada no grafo internacional
+            utilizando o algoritmo de Dijkstra.
+        </p>
+
+        <dl>
+            <dt>Origem</dt>
+            <dd>{{ result.origem }}</dd>
+
+            <dt>Destino</dt>
+            <dd>{{ result.destino }}</dd>
+        </dl>
+
+        {% if result.vertices_ausentes %}
+
+            <p class="message error">
+                Países ausentes da rede internacional:
+                {{ result.vertices_ausentes | join(', ') }}.
+            </p>
+
+        {% elif result.rota is none %}
+
+            <p class="message error">
+                Não existe caminho entre os países informados.
+            </p>
+
+        {% else %}
+
+            <dl>
+                <dt>Melhor rota</dt>
+
+                <dd>
+                    {{ result.rota.caminho | join(' → ') }}
+                </dd>
+
+                <dt>Quantidade de conexões</dt>
+                <dd>{{ result.rota.caminho | length - 1 }}</dd>
+
+                <dt>Latência estimada</dt>
+                <dd>{{ result.rota.latencia_total }} ms</dd>
+            </dl>
+
+            <p class="message success">
+                Rota de menor latência encontrada.
+            </p>
+
+            <h3>Visualização da rota</h3>
+
+            <img
+                src="{{ url_for(
+                    'network.image',
+                    path=result.rota.caminho
+                ) }}"
+                alt="Grafo internacional com a rota calculada
+                     destacada em verde."
+                style="max-width: 100%; height: auto;"
+            >
+
+            <p>
+                Os países e as conexões destacados em verde
+                representam o caminho de menor latência.
+            </p>
+
+        {% endif %}
+
+        <p>
+            A disponibilidade de uma rota na infraestrutura
+            não garante a cobertura comercial ou a
+            compatibilidade do pacote contratado.
+        </p>
+    </section>
+
+{% endif %}
+
+<p>
+    <a href="{{ url_for('network.index') }}">
+        Visualizar rede internacional completa
+    </a>
+</p>
+
+{% endblock %}
