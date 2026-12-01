@@ -215,38 +215,23 @@ class Graph:
         Levanta ValueError para códigos inválidos ou ausentes do grafo.
         Retorna None quando os países existem, mas não há caminho entre eles.
         """
-        from heapq import heappop, heappush
-
         origin = normalize_code(origin)
         destination = normalize_code(destination)
         for code in (origin, destination):
             if not self.has_vertex(code):
                 raise ValueError(f"O país {code} não existe no grafo.")
 
-        distances = {origin: 0}
-        predecessors = {}
-        pending = [(0, origin)]
+        if origin == destination:
+            return {"caminho": [origin], "latencia_total": 0}
 
-        while pending:
-            distance, current = heappop(pending)
-            if distance != distances[current]:
-                continue
-            if current == destination:
-                break
-
-            for neighbor in self.neighbors(current):
-                candidate = distance + self.get_weight(current, neighbor)
-                if candidate < distances.get(neighbor, float("inf")):
-                    distances[neighbor] = candidate
-                    predecessors[neighbor] = current
-                    heappush(pending, (candidate, neighbor))
-
-        if destination not in distances:
+        graph = self._graph
+        target = graph.vs.find(destination).index
+        if target not in graph.subcomponent(origin):
             return None
 
-        path = [destination]
-        while path[-1] != origin:
-            path.append(predecessors[path[-1]])
-        path.reverse()
-
-        return {"caminho": path, "latencia_total": distances[destination]}
+        path = graph.get_shortest_paths(origin, to=target, weights="peso")[0]
+        edge_ids = graph.get_eids(list(zip(path, path[1:])))
+        return {
+            "caminho": graph.vs[path]["name"],
+            "latencia_total": sum(graph.es[edge_ids]["peso"]),
+        }
