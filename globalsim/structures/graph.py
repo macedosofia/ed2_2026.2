@@ -1,5 +1,3 @@
-from collections import deque
-
 import igraph as ig
 
 from globalsim.models.country import normalize_code
@@ -127,21 +125,7 @@ class Graph:
         Sem destino, retorna a lista na ordem de visita. Com destino, retorna
         o caminho com menos conexões e sua contagem, ou None se não houver rota.
         """
-        origin, destination = self._traversal_endpoints(origin, destination)
-        predecessors = {origin: None}
-        queue = deque([origin])
-
-        while queue:
-            current = queue.popleft()
-            if current == destination:
-                break
-
-            for neighbor in self.neighbors(current):
-                if neighbor not in predecessors:
-                    predecessors[neighbor] = current
-                    queue.append(neighbor)
-
-        return self._traversal_result(predecessors, destination)
+        return self._traverse(self._graph.bfsiter, origin, destination)
 
     def dfs(self, origin, destination=None):
         """Explora cada ramo da rede em profundidade.
@@ -149,23 +133,18 @@ class Graph:
         Sem destino, retorna a lista na ordem de visita. Com destino, retorna
         o primeiro caminho encontrado e sua contagem, ou None se não houver rota.
         """
+        return self._traverse(self._graph.dfsiter, origin, destination)
+
+    def _traverse(self, traversal, origin, destination):
         origin, destination = self._traversal_endpoints(origin, destination)
+        root = self._graph.vs.find(origin)
         predecessors = {}
-        stack = [(origin, None)]
 
-        while stack:
-            current, parent = stack.pop()
-            if current in predecessors:
-                continue
-
-            predecessors[current] = parent
-            if current == destination:
+        for vertex, _, parent in traversal(root, advanced=True):
+            code = vertex["name"]
+            predecessors[code] = parent["name"] if parent is not None else None
+            if code == destination:
                 break
-
-            # Empilha em ordem inversa para visitar o primeiro vizinho antes dos demais.
-            for neighbor in reversed(self.neighbors(current)):
-                if neighbor not in predecessors:
-                    stack.append((neighbor, current))
 
         return self._traversal_result(predecessors, destination)
 
