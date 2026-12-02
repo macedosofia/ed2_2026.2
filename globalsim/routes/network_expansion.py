@@ -1,4 +1,4 @@
-
+from math import cos, pi, sin
 import re
 
 from flask import (
@@ -104,6 +104,30 @@ def _form_rows(max_proposals):
         for i in range(count)
     ]
 
+
+def _graph_layout(vertices):
+    vertices = sorted(vertices)
+    count = len(vertices)
+
+    radius = max(170, 12 * count)
+    size = 2 * radius + 120
+    center = size / 2
+
+    positions = {}
+
+    for index, code in enumerate(vertices):
+        angle = (2 * pi * index / count) - pi / 2
+
+        positions[code] = {
+            "x": round(center + radius * cos(angle), 2),
+            "y": round(center + radius * sin(angle), 2),
+        }
+
+    return {
+        "size": size,
+        "positions": positions,
+    }
+
 @blueprint.route(
     "/network-expansion",
     methods=["GET", "POST"],
@@ -136,6 +160,7 @@ def index():
     else:
         original = service.get_original_network()
 
+
     return render_template(
         "network_expansion.html",
         original=original,
@@ -144,6 +169,9 @@ def index():
         ),
         max_proposals=service.MAX_PROPOSALS,
         form_rows=_form_rows(service.MAX_PROPOSALS),
+        graph_layout=_graph_layout(
+            original["vertices"]
+        ),
         result=result,
         error=error,
     ), status

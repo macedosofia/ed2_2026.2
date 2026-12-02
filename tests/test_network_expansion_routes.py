@@ -335,3 +335,80 @@ class NetworkExpansionRouteTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("no máximo 20 propostas", response.text)
+
+
+    def test_get_displays_original_graph_svg(self):
+        response = self.web.get("/network-expansion")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-graph="original"', response.text)
+
+        self.assertEqual(
+            response.text.count('data-code="'),
+            self.graph.vertex_count(),
+        )
+
+        self.assertEqual(
+            response.text.count('data-edge-kind="existing"'),
+            len(self.graph.edges()),
+        )
+
+        self.assertNotIn(
+            'data-edge-kind="new"',
+            response.text,
+        )
+
+    def test_post_displays_each_expanded_graph(self):
+        response = self._post_proposals(
+            ["BR", "BR"],
+            ["IT", "ES"],
+            ["90", "1000"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn('data-graph="original"', response.text)
+        self.assertIn('data-graph="expanded-1"', response.text)
+        self.assertIn('data-graph="expanded-2"', response.text)
+
+        self.assertEqual(
+            response.text.count('data-edge-kind="new"'),
+            2,
+        )
+
+        self.assertEqual(
+            response.text.count('data-edge-kind="existing"'),
+            len(self.graph.edges()) * 3,
+        )
+
+        self.assertIn('data-weight="90"', response.text)
+        self.assertIn('data-weight="1000"', response.text)
+
+    def test_graph_visualization_includes_new_isolated_vertex(self):
+        self.graph.add_vertex("ZZ")
+
+        response = self.web.get("/network-expansion")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-code="ZZ"', response.text)
+
+        self.assertEqual(
+            response.text.count('data-code="'),
+            self.graph.vertex_count(),
+        )
+
+    def test_network_expansion_static_assets_are_available(self):
+        paths = [
+            "/static/css/network_expansion.css",
+            "/static/js/network_expansion.js",
+        ]
+
+        for path in paths:
+            with self.subTest(path=path):
+                response = self.web.get(path)
+
+                try:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertTrue(response.data.strip())
+                finally:
+                    response.close()

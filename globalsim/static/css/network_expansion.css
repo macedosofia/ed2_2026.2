@@ -1,0 +1,145 @@
+.expansion-network {
+    margin: 20px 0;
+    padding: 20px;
+    background: #ffffff;
+    color: #1e293b;
+    border: 1px solid #dbe3ec;
+    border-radius: 12px;
+}
+
+.expansion-network figcaption {
+    text-align: center;
+}
+
+.expansion-network figcaption h3 {
+    margin: 0 0 8px;
+}
+
+.expansion-network figcaption p {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.expansion-graph {
+    display: block;
+    width: 100%;
+    max-width: 650px;
+    height: auto;
+    margin: 0 auto;
+}
+
+.expansion-graph .graph-edge line {
+    stroke: #94a3b8;
+    stroke-width: 2.5;
+}
+
+.expansion-graph .graph-edge-new line {
+    stroke: #16a34a;
+    stroke-width: 4;
+    stroke-dasharray: 8 5;
+}
+
+.expansion-graph .graph-weight {
+    font-size: 12px;
+    font-weight: 600;
+    fill: #475569;
+    stroke: #ffffff;
+    stroke-width: 5px;
+    paint-order: stroke;
+    stroke-linejoin: round;
+}
+
+.expansion-graph .graph-edge-new .graph-weight {
+    fill: #15803d;
+}
+
+.expansion-graph .graph-node circle {
+    fill: #2563eb;
+    stroke: #ffffff;
+    stroke-width: 2;
+}
+
+.expansion-graph .graph-node-highlighted circle {
+    fill: #16a34a;
+}
+
+.expansion-graph .graph-node text {
+    fill: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.expansion-network .graph-legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+.expansion-network .graph-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.expansion-network .legend-existing,
+.expansion-network .legend-new {
+    display: inline-block;
+    width: 26px;
+    height: 0;
+}
+
+.expansion-network .legend-existing {
+    border-top: 3px solid #94a3b8;
+}
+
+.expansion-network .legend-new {
+    border-top: 3px dashed #16a34a;
+}
+
+.expansion-graph-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit, minmax(min(100%, 340px), 1fr)
+    );
+    gap: 20px;
+}
+
+.expansion-graph-grid .expansion-network {
+    margin: 0;
+}
+
+.expansion-proposal {
+    padding: 16px;
+    margin-bottom: 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+.expansion-proposal label {
+    display: block;
+    margin-bottom: 12px;
+}
+
+.expansion-proposal select,
+.expansion-proposal input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 5px;
+}
+
+#expansion-form button {
+    margin: 5px;
+}
+
+#expansion-form button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#expansion-form button[hidden] {
+    display: none;
+}

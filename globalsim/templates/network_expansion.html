@@ -7,6 +7,13 @@ Simulador de Expansão | GlobalSIM
 
 {% block content %}
 
+{% from "_network_expansion_graph.html" import render_graph %}
+
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='css/network_expansion.css') }}"
+>
+
 <h1>Simulador Inteligente de Expansão da Rede Internacional</h1>
 
 <p>
@@ -73,6 +80,17 @@ Simulador de Expansão | GlobalSIM
         </tr>
     </tbody>
 </table>
+
+<h2>Topologia da rede original</h2>
+
+{{ render_graph(
+    original,
+    graph_layout,
+    country_names,
+    "original",
+    "Grafo original"
+) }}
+
 
 <h2>Propostas de expansão</h2>
 
@@ -265,7 +283,29 @@ Simulador de Expansão | GlobalSIM
                 </tr>
             {% endfor %}
         </tbody>
+
     </table>
+
+    <h2>Visualização das redes expandidas</h2>
+
+    <div class="expansion-graph-grid">
+
+        {% for item in result.ranking %}
+
+            {{ render_graph(
+                item.expanded,
+                graph_layout,
+                country_names,
+                "expanded-" ~ item.rank,
+                "Proposta " ~ item.rank ~ ": "
+                    ~ item.proposal.origin ~ " - "
+                    ~ item.proposal.destination,
+                item.proposal
+            ) }}
+
+        {% endfor %}
+
+    </div>
 
 {% endif %}
 
