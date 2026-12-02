@@ -412,3 +412,161 @@ class NetworkExpansionRouteTests(TestCase):
                     self.assertTrue(response.data.strip())
                 finally:
                     response.close()
+
+
+    def test_post_displays_comparative_metrics(self):
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["90"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "Indicadores comparativos de desempenho",
+            response.text,
+        )
+
+        self.assertIn("178.39 ms", response.text)
+        self.assertIn("158.39 ms", response.text)
+        self.assertIn("4995 ms", response.text)
+        self.assertIn("4435 ms", response.text)
+        self.assertIn("395 ms", response.text)
+        self.assertIn("360 ms", response.text)
+        self.assertIn("560 ms", response.text)
+        self.assertIn("11.21 %", response.text)
+
+        self.assertEqual(
+            response.text.count("<progress"),
+            6,
+        )
+
+    def test_post_displays_improved_shortest_paths(self):
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["90"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "Caminhos beneficiados pelo Dijkstra",
+            response.text,
+        )
+
+        self.assertIn(
+            "BR → PT → FR → IT",
+            response.text,
+        )
+
+        self.assertIn("BR → IT", response.text)
+        self.assertIn("185 ms", response.text)
+        self.assertIn("95 ms", response.text)
+
+        self.assertEqual(
+            response.text.count(
+                'data-pair-kind="improved"'
+            ),
+            8,
+        )
+
+    def test_post_displays_each_scenario_metrics(self):
+        response = self._post_proposals(
+            ["BR", "BR"],
+            ["IT", "ES"],
+            ["90", "1000"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            'data-scenario-rank="1"',
+            response.text,
+        )
+
+        self.assertIn(
+            'data-scenario-rank="2"',
+            response.text,
+        )
+
+        self.assertEqual(
+            response.text.count(
+                'class="expansion-recommended"'
+            ),
+            1,
+        )
+
+        self.assertEqual(
+            response.text.count("<progress"),
+            12,
+        )
+
+    def test_post_displays_newly_connected_paths(self):
+        self.graph.add_vertex("ZZ")
+
+        response = self._post_proposals(
+            ["BR"],
+            ["ZZ"],
+            ["40"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "Novos caminhos alcançáveis",
+            response.text,
+        )
+
+        self.assertEqual(
+            response.text.count(
+                'data-pair-kind="newly-connected"'
+            ),
+            8,
+        )
+
+        self.assertNotIn(
+            'data-pair-kind="improved"',
+            response.text,
+        )
+
+        self.assertIn("BR → ZZ", response.text)
+
+        self.assertFalse(
+            self.graph.has_edge("BR", "ZZ")
+        )
+
+    def test_post_displays_no_benefit_details(self):
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["1000"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "Esta expansão não apresenta benefícios.",
+            response.text,
+        )
+
+        self.assertIn(
+            "Nenhum par apresentou redução de latência.",
+            response.text,
+        )
+
+        self.assertNotIn(
+            'data-pair-kind="improved"',
+            response.text,
+        )
+
+        self.assertNotIn(
+            'data-pair-kind="newly-connected"',
+            response.text,
+        )
+
+        self.assertNotIn(
+            'class="expansion-recommended"',
+            response.text,
+        )
