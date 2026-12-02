@@ -46,6 +46,16 @@ def _highlighted_path(graph, path):
     return highlighted_vertices, highlighted_edges
 
 
+def make_visual_graph(vertices, edges):
+    visual_graph = ig.Graph(directed=False)
+    visual_graph.add_vertices(vertices)
+    visual_graph.add_edges([
+        (origin, destination)
+        for origin, destination, _ in edges
+    ])
+    visual_graph.es["peso"] = [weight for _, _, weight in edges]
+    return visual_graph
+
 def render_graph(graph, path=None):
     vertices = graph.vertices()
     edges = graph.edges()
@@ -55,19 +65,7 @@ def render_graph(graph, path=None):
         path,
     )
 
-    visual_graph = ig.Graph(directed=False)
-
-    visual_graph.add_vertices(vertices)
-
-    visual_graph.add_edges([
-        (origin, destination)
-        for origin, destination, _ in edges
-    ])
-
-    visual_graph.es["peso"] = [
-        weight
-        for _, _, weight in edges
-    ]
+    visual_graph = make_visual_graph(vertices, edges)
 
     vertex_colors = [
         PATH_COLOR if code in highlighted_vertices
