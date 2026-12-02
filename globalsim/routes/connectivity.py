@@ -7,6 +7,9 @@ from flask import (
 )
 
 
+from globalsim.services.network_views import network_views
+
+
 blueprint = Blueprint("connectivity", __name__)
 
 
@@ -58,9 +61,14 @@ def index():
                 flash(str(error), "error")
                 status = 404
 
+    views = None
+    if result and result["rota"]:
+        views = network_views(current_app.extensions["graph"], result["rota"]["caminho"])
+
     return render_template(
         "connectivity.html",
         result=result,
+        views=views,
         search_id=raw_id,
         origin=origin,
         destination=destination,
