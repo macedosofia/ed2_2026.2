@@ -844,3 +844,51 @@ class NetworkExpansionTests(TestCase):
                 ])
 
             dijkstra.assert_not_called()
+
+
+    def test_get_original_network_returns_topology(self):
+        result = self.service.get_original_network()
+
+        self.assertEqual(
+            result["vertices"], self.graph.vertices()
+        )
+
+        self.assertEqual(
+            result["edges"], self.graph.edges()
+        )
+
+    def test_get_original_network_returns_metrics(self):
+        result = self.service.get_original_network()
+        metrics = result["metrics"]
+
+        self.assertEqual(metrics["total_pairs"], 6)
+        self.assertEqual(metrics["reachable_pairs"], 3)
+        self.assertEqual(metrics["unreachable_pairs"], 3)
+        self.assertEqual(metrics["total_latency"], 370)
+        self.assertEqual(metrics["max_latency"], 185)
+
+        self.assertAlmostEqual(
+            metrics["average_latency"], 370 / 3
+        )
+
+    def test_get_original_network_preserves_graph(self):
+        original_vertices = self.graph.vertices()
+        original_edges = self.graph.edges()
+
+        with patch.object(
+            self.graph,
+            "dijkstra",
+            wraps=self.graph.dijkstra,
+        ) as dijkstra:
+
+            self.service.get_original_network()
+
+            self.assertEqual(dijkstra.call_count, 6)
+
+        self.assertEqual(
+            self.graph.vertices(), original_vertices
+        )
+
+        self.assertEqual(
+            self.graph.edges(), original_edges
+        )

@@ -340,3 +340,14 @@ class NetworkExpansionService:
             proposal["destination"],
             proposal["weight"],
         )
+
+    def get_original_network(self):
+        distances = self._calculate_distances(
+            self._graph
+        )
+
+        return {
+            "vertices": self._graph.vertices(),
+            "edges": self._graph.edges(),
+            "metrics": self._calculate_metrics(distances),
+        }
