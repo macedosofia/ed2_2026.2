@@ -81,3 +81,92 @@ class NetworkExpansionTests(TestCase):
 
         self.assertEqual(cloned.vertices(), ["BR"])
         self.assertEqual(cloned.edge_count(), 0)
+
+    def test_accepts_valid_proposal(self):
+        result = self.service._validate_proposal(
+            " it ", "br", 90
+        )
+
+        self.assertEqual(result, ("BR", "IT", 90))
+
+    def test_rejects_invalid_country_codes(self):
+        for code in ("BRA", "", None, 123, "B1"):
+            with self.subTest(code=code):
+                with self.assertRaises(ValueError):
+                    self.service._validate_proposal(code, "IT", 90)
+
+    def test_rejects_unknown_country(self):
+        for origin, destination in (("XX", "IT"), ("BR", "XX")):
+            with self.subTest(origin=origin, destination=destination):
+                with self.assertRaises(ValueError):
+                    self.service._validate_proposal(
+                        origin, destination, 90
+                    )
+
+    def test_rejects_same_origin_and_destination(self):
+        with self.assertRaises(ValueError):
+            self.service._validate_proposal("BR", "br", 90)
+
+    def test_rejects_existing_connection(self):
+        with self.assertRaises(ValueError):
+            self.service._validate_proposal("BR", "PT", 90)
+
+    def test_rejects_invalid_weights(self):
+        for weight in (0, -10, 90.5, "90", True, False, None):
+            with self.subTest(weight=weight):
+                with self.assertRaises(ValueError):
+                    self.service._validate_proposal("BR", "IT", weight)
+
+    def test_accepts_multiple_proposals(self):
+        proposals = [
+            ("BR", "IT", 90),
+            ("PT", "JP", 110),
+        ]
+
+        result = self.service._validate_proposals(proposals)
+
+        self.assertEqual(
+            result,
+            [
+                ("BR", "IT", 90),
+                ("JP", "PT", 110),
+            ],
+        )
+
+    def test_rejects_reversed_duplicate_proposals(self):
+        proposals = [
+            ("BR", "IT", 90),
+            ("it", "br", 90),
+        ]
+
+        with self.assertRaises(ValueError):
+            self.service._validate_proposals(proposals)
+
+    def test_rejects_duplicate_connection_with_different_weight(self):
+        proposals = [
+            ("BR", "IT", 90),
+            ("BR", "IT", 100),
+        ]
+
+        with self.assertRaises(ValueError):
+            self.service._validate_proposals(proposals)
+
+    def test_rejects_empty_or_invalid_proposal_collection(self):
+        for proposals in ([], (), None, "BR-IT"):
+            with self.subTest(proposals=proposals):
+                with self.assertRaises(ValueError):
+                    self.service._validate_proposals(proposals)
+
+    def test_rejects_malformed_proposals(self):
+        for proposal in (("BR", "IT"), None, "BR-IT"):
+            with self.subTest(proposal=proposal):
+                with self.assertRaises(ValueError):
+                    self.service._validate_proposals([proposal])
+
+    def test_rejects_excessive_proposals(self):
+        proposals = [
+            ("BR", "IT", 90)
+        ] * (self.service.MAX_PROPOSALS + 1)
+
+        with self.assertRaisesRegex(ValueError, "no máximo"):
+            self.service._validate_proposals(proposals)
