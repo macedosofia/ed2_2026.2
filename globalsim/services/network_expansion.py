@@ -101,3 +101,95 @@ class NetworkExpansionService:
             )
 
         return distances
+
+
+    def _calculate_metrics(self, distances):
+        latencies = [
+            result["latencia_total"]
+            for result in distances.values()
+            if result is not None
+        ]
+
+        total_pairs = len(distances)
+        reachable_pairs = len(latencies)
+        unreachable_pairs = total_pairs - reachable_pairs
+        total_latency = sum(latencies)
+
+        return {
+            "total_pairs": total_pairs,
+            "reachable_pairs": reachable_pairs,
+            "unreachable_pairs": unreachable_pairs,
+            "total_latency": total_latency,
+            "average_latency": (
+                total_latency / reachable_pairs
+                if reachable_pairs
+                else None
+            ),
+            "max_latency": (
+                max(latencies)
+                if latencies
+                else None
+            ),
+        }
+
+    def _compare_distances(self, original, expanded):
+        comparable_pairs = 0
+        original_total = 0
+        expanded_total = 0
+
+        improved_pairs = []
+        newly_connected_pairs = []
+
+        for pair, before in original.items():
+            after = expanded[pair]
+
+            if before is None:
+                if after is not None:
+                    newly_connected_pairs.append({
+                        "origin": pair[0],
+                        "destination": pair[1],
+                        "after": after,
+                    })
+
+                continue
+
+            if after is None:
+                continue
+
+            comparable_pairs += 1
+
+            before_latency = before["latencia_total"]
+            after_latency = after["latencia_total"]
+
+            original_total += before_latency
+            expanded_total += after_latency
+
+            if after_latency < before_latency:
+                improved_pairs.append({
+                    "origin": pair[0],
+                    "destination": pair[1],
+                    "before": before,
+                    "after": after,
+                    "reduction": before_latency - after_latency,
+                })
+
+        total_reduction = original_total - expanded_total
+
+        return {
+            "comparable_pairs": comparable_pairs,
+            "total_reduction": total_reduction,
+            "average_reduction": (
+                total_reduction / comparable_pairs
+                if comparable_pairs
+                else None
+            ),
+            "percentage_reduction": (
+                total_reduction / original_total * 100
+                if original_total
+                else None
+            ),
+            "improved_pairs_count": len(improved_pairs),
+            "newly_connected_pairs_count": len(newly_connected_pairs),
+            "improved_pairs": improved_pairs,
+            "newly_connected_pairs": newly_connected_pairs,
+        }

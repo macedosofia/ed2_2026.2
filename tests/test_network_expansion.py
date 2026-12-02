@@ -277,3 +277,166 @@ class NetworkExpansionTests(TestCase):
         )
 
         self.assertFalse(self.graph.has_edge("BR", "IT"))
+
+
+    def test_calculate_metrics_for_original_graph(self):
+        distances = self.service._calculate_distances(self.graph)
+        metrics = self.service._calculate_metrics(distances)
+
+        self.assertEqual(metrics["total_pairs"], 6)
+        self.assertEqual(metrics["reachable_pairs"], 3)
+        self.assertEqual(metrics["unreachable_pairs"], 3)
+        self.assertEqual(metrics["total_latency"], 370)
+        self.assertAlmostEqual(metrics["average_latency"], 370 / 3)
+        self.assertEqual(metrics["max_latency"], 185)
+
+    def test_calculate_metrics_for_expanded_graph(self):
+        cloned = self.service._clone_graph()
+        cloned.add_edge("BR", "IT", 90)
+
+        distances = self.service._calculate_distances(cloned)
+        metrics = self.service._calculate_metrics(distances)
+
+        self.assertEqual(metrics["total_pairs"], 6)
+        self.assertEqual(metrics["reachable_pairs"], 3)
+        self.assertEqual(metrics["unreachable_pairs"], 3)
+        self.assertEqual(metrics["total_latency"], 275)
+        self.assertAlmostEqual(metrics["average_latency"], 275 / 3)
+        self.assertEqual(metrics["max_latency"], 120)
+
+    def test_calculate_metrics_without_pairs(self):
+        graph = Graph()
+
+        for vertices in ([], ["BR"]):
+            with self.subTest(vertices=vertices):
+                if vertices:
+                    graph.add_vertex(vertices[0])
+
+                distances = self.service._calculate_distances(graph)
+                metrics = self.service._calculate_metrics(distances)
+
+                self.assertEqual(metrics["total_pairs"], 0)
+                self.assertEqual(metrics["reachable_pairs"], 0)
+                self.assertEqual(metrics["unreachable_pairs"], 0)
+                self.assertEqual(metrics["total_latency"], 0)
+                self.assertIsNone(metrics["average_latency"])
+                self.assertIsNone(metrics["max_latency"])
+
+    def test_calculate_metrics_for_fully_disconnected_graph(self):
+        graph = Graph()
+
+        for code in ("BR", "PT", "IT"):
+            graph.add_vertex(code)
+
+        distances = self.service._calculate_distances(graph)
+        metrics = self.service._calculate_metrics(distances)
+
+        self.assertEqual(metrics["total_pairs"], 3)
+        self.assertEqual(metrics["reachable_pairs"], 0)
+        self.assertEqual(metrics["unreachable_pairs"], 3)
+        self.assertEqual(metrics["total_latency"], 0)
+        self.assertIsNone(metrics["average_latency"])
+        self.assertIsNone(metrics["max_latency"])
+
+    def test_compare_distances_calculates_latency_reduction(self):
+        cloned = self.service._clone_graph()
+        cloned.add_edge("BR", "IT", 90)
+
+        original = self.service._calculate_distances(self.graph)
+        expanded = self.service._calculate_distances(cloned)
+
+        comparison = self.service._compare_distances(
+            original, expanded
+        )
+
+        self.assertEqual(comparison["comparable_pairs"], 3)
+        self.assertEqual(comparison["total_reduction"], 95)
+        self.assertAlmostEqual(
+            comparison["average_reduction"], 95 / 3
+        )
+        self.assertAlmostEqual(
+            comparison["percentage_reduction"], 95 / 370 * 100
+        )
+        self.assertEqual(comparison["improved_pairs_count"], 1)
+        self.assertEqual(
+            comparison["newly_connected_pairs_count"], 0
+        )
+
+        improved = comparison["improved_pairs"][0]
+
+        self.assertEqual(improved["origin"], "BR")
+        self.assertEqual(improved["destination"], "IT")
+        self.assertEqual(improved["reduction"], 95)
+        self.assertEqual(
+            improved["before"]["caminho"], ["BR", "PT", "IT"]
+        )
+        self.assertEqual(
+            improved["after"]["caminho"], ["BR", "IT"]
+        )
+
+    def test_compare_distances_handles_no_improvement(self):
+        cloned = self.service._clone_graph()
+        cloned.add_edge("BR", "IT", 300)
+
+        original = self.service._calculate_distances(self.graph)
+        expanded = self.service._calculate_distances(cloned)
+
+        comparison = self.service._compare_distances(
+            original, expanded
+        )
+
+        self.assertEqual(comparison["total_reduction"], 0)
+        self.assertEqual(comparison["average_reduction"], 0)
+        self.assertEqual(comparison["percentage_reduction"], 0)
+        self.assertEqual(comparison["improved_pairs_count"], 0)
+        self.assertEqual(
+            comparison["newly_connected_pairs_count"], 0
+        )
+
+    def test_compare_distances_separates_connectivity_gain(self):
+        cloned = self.service._clone_graph()
+        cloned.add_edge("BR", "JP", 40)
+
+        original = self.service._calculate_distances(self.graph)
+        expanded = self.service._calculate_distances(cloned)
+
+        comparison = self.service._compare_distances(
+            original, expanded
+        )
+
+        self.assertEqual(comparison["comparable_pairs"], 3)
+        self.assertEqual(comparison["total_reduction"], 0)
+        self.assertEqual(comparison["percentage_reduction"], 0)
+        self.assertEqual(comparison["improved_pairs_count"], 0)
+        self.assertEqual(
+            comparison["newly_connected_pairs_count"], 3
+        )
+
+        self.assertEqual(
+            len(comparison["newly_connected_pairs"]), 3
+        )
+
+    def test_compare_distances_without_comparable_pairs(self):
+        graph = Graph()
+        graph.add_vertex("BR")
+        graph.add_vertex("PT")
+
+        service = NetworkExpansionService(graph)
+
+        cloned = service._clone_graph()
+        cloned.add_edge("BR", "PT", 100)
+
+        original = service._calculate_distances(graph)
+        expanded = service._calculate_distances(cloned)
+
+        comparison = service._compare_distances(
+            original, expanded
+        )
+
+        self.assertEqual(comparison["comparable_pairs"], 0)
+        self.assertEqual(comparison["total_reduction"], 0)
+        self.assertIsNone(comparison["average_reduction"])
+        self.assertIsNone(comparison["percentage_reduction"])
+        self.assertEqual(
+            comparison["newly_connected_pairs_count"], 1
+        )
