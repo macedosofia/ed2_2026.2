@@ -1,0 +1,275 @@
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from globalsim.app import create_app
+from globalsim.routes.network_expansion import blueprint
+from globalsim.services.network_expansion import NetworkExpansionService
+
+
+DATA_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "globalsim"
+    / "data"
+)
+
+
+class NetworkExpansionRouteTests(TestCase):
+
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+
+        base = Path(directory.name)
+
+        self.countries_path = base / "countries.json"
+        self.packages_path = base / "packages.json"
+        self.clients_path = base / "clients.json"
+        self.network_path = base / "network.json"
+
+        for path in (
+            self.countries_path,
+            self.packages_path,
+            self.network_path,
+        ):
+            path.write_bytes(
+                (DATA_PATH / path.name).read_bytes()
+            )
+
+        self.app = create_app({
+            "TESTING": True,
+            "SECRET_KEY": "test",
+            "COUNTRIES_PATH": self.countries_path,
+            "PACKAGES_PATH": self.packages_path,
+            "CLIENTS_PATH": self.clients_path,
+            "NETWORK_PATH": self.network_path,
+        })
+
+        self.graph = self.app.extensions["graph"]
+
+        self.app.extensions["network_expansion"] = (
+            NetworkExpansionService(self.graph)
+        )
+
+        self.app.register_blueprint(blueprint)
+
+        self.web = self.app.test_client()
+
+    def _post_proposals(self, origins, destinations, weights):
+        return self.web.post(
+            "/network-expansion",
+            data={
+                "origin": origins,
+                "destination": destinations,
+                "weight": weights,
+            },
+        )
+
+    def test_get_displays_network_expansion_page(self):
+        response = self.web.get("/network-expansion")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "Simulador Inteligente de Expansão",
+            response.text,
+        )
+
+        self.assertIn("Rede original", response.text)
+        self.assertIn("Propostas de expansão", response.text)
+        self.assertIn("Comparar propostas", response.text)
+
+    def test_get_displays_original_network_metrics(self):
+        response = self.web.get("/network-expansion")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn("4995 ms", response.text)
+        self.assertIn("178.39 ms", response.text)
+        self.assertIn("Pares alcançáveis", response.text)
+
+    def test_get_uses_shared_country_service(self):
+        countries = self.app.extensions["countries"]
+
+        lookups_before = countries.statistics()["lookups"]
+
+        response = self.web.get("/network-expansion")
+
+        self.assertEqual(response.status_code, 200)
+
+        lookups_after = countries.statistics()["lookups"]
+
+        self.assertEqual(
+            lookups_after - lookups_before,
+            self.graph.vertex_count(),
+        )
+
+        self.assertIn('value="BR"', response.text)
+        self.assertIn('value="IT"', response.text)
+
+    def test_post_simulates_valid_proposal(self):
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["90"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "Resultado da simulação",
+            response.text,
+        )
+
+        self.assertIn(
+            "Proposta recomendada",
+            response.text,
+        )
+
+        self.assertIn("560 ms", response.text)
+        self.assertIn("Ranking das propostas", response.text)
+
+    def test_post_compares_multiple_proposals(self):
+        response = self._post_proposals(
+            ["BR", "BR"],
+            ["IT", "ES"],
+            ["90", "1000"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn("Proposta recomendada", response.text)
+        self.assertIn("Ranking das propostas", response.text)
+        self.assertIn("560 ms", response.text)
+        self.assertIn("1000 ms", response.text)
+
+    def test_post_ignores_empty_optional_rows(self):
+        response = self._post_proposals(
+            ["BR", "", ""],
+            ["IT", "", ""],
+            ["90", "", ""],
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("560 ms", response.text)
+
+    def test_post_rejects_invalid_proposals(self):
+        proposals = [
+            ("BR", "BR", "90"),
+            ("BR", "XX", "90"),
+            ("BR", "PT", "90"),
+            ("BR", "IT", "0"),
+            ("BR", "IT", "-10"),
+            ("BR", "IT", "90.5"),
+            ("BR", "IT", "abc"),
+            ("BR", "IT", "True"),
+        ]
+
+        for origin, destination, weight in proposals:
+            with self.subTest(
+                origin=origin,
+                destination=destination,
+                weight=weight,
+            ):
+                response = self._post_proposals(
+                    [origin],
+                    [destination],
+                    [weight],
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('role="alert"', response.text)
+
+    def test_post_rejects_duplicate_proposals(self):
+        response = self._post_proposals(
+            ["BR", "IT"],
+            ["IT", "BR"],
+            ["90", "100"],
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Proposta duplicada", response.text)
+
+    def test_post_rejects_incomplete_or_empty_form(self):
+        cases = [
+            (["BR"], ["IT"], []),
+            (["BR"], [""], ["90"]),
+            ([""], [""], [""]),
+        ]
+
+        for origins, destinations, weights in cases:
+            with self.subTest(
+                origins=origins,
+                destinations=destinations,
+                weights=weights,
+            ):
+                response = self._post_proposals(
+                    origins,
+                    destinations,
+                    weights,
+                )
+
+                self.assertEqual(response.status_code, 400)
+
+    def test_post_does_not_recommend_without_benefit(self):
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["1000"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "Nenhuma proposta apresentou benefícios.",
+            response.text,
+        )
+
+        self.assertNotIn(
+            "Proposta recomendada",
+            response.text,
+        )
+
+    def test_post_preserves_original_graph_and_files(self):
+        original_vertices = self.graph.vertices()
+        original_edges = self.graph.edges()
+
+        files = {
+            path: path.read_bytes()
+            for path in (
+                self.network_path,
+                self.countries_path,
+                self.packages_path,
+            )
+        }
+
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["90"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(
+            self.graph.vertices(),
+            original_vertices,
+        )
+
+        self.assertEqual(
+            self.graph.edges(),
+            original_edges,
+        )
+
+        self.assertFalse(
+            self.graph.has_edge("BR", "IT")
+        )
+
+        for path, content in files.items():
+            self.assertEqual(
+                path.read_bytes(),
+                content,
+            )
+
+        self.assertFalse(self.clients_path.exists())

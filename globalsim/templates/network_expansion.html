@@ -1,0 +1,196 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Simulador de Expansão | GlobalSIM
+{% endblock %}
+
+{% block content %}
+
+<h1>Simulador Inteligente de Expansão da Rede Internacional</h1>
+
+<p>
+    Simule novas conexões entre países e compare
+    os benefícios para a rede internacional.
+</p>
+
+{% if error %}
+    <p class="message error" role="alert">
+        {{ error }}
+    </p>
+{% endif %}
+
+<h2>Rede original</h2>
+
+<table>
+    <thead>
+        <tr>
+            <th>Indicador</th>
+            <th>Valor</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        <tr>
+            <td>Países</td>
+            <td>{{ original.vertices | length }}</td>
+        </tr>
+
+        <tr>
+            <td>Conexões</td>
+            <td>{{ original.edges | length }}</td>
+        </tr>
+
+        <tr>
+            <td>Pares distintos</td>
+            <td>{{ original.metrics.total_pairs }}</td>
+        </tr>
+
+        <tr>
+            <td>Pares alcançáveis</td>
+            <td>{{ original.metrics.reachable_pairs }}</td>
+        </tr>
+
+        <tr>
+            <td>Pares inalcançáveis</td>
+            <td>{{ original.metrics.unreachable_pairs }}</td>
+        </tr>
+
+        <tr>
+            <td>Latência acumulada</td>
+            <td>{{ original.metrics.total_latency }} ms</td>
+        </tr>
+
+        <tr>
+            <td>Latência média</td>
+            <td>
+                {% if original.metrics.average_latency is not none %}
+                    {{ "%.2f" | format(original.metrics.average_latency) }} ms
+                {% else %}
+                    Indisponível
+                {% endif %}
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<h2>Propostas de expansão</h2>
+
+<form method="post"
+      action="{{ url_for('network_expansion.index') }}">
+
+    {% for index in range(3) %}
+
+        <fieldset>
+            <legend>Proposta {{ index + 1 }}</legend>
+
+            <label>Origem</label>
+
+            <select name="origin">
+                <option value="">Selecione</option>
+
+                {% for code in original.vertices | sort %}
+                    <option value="{{ code }}">
+                        {{ country_names[code] }} ({{ code }})
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label>Destino</label>
+
+            <select name="destination">
+                <option value="">Selecione</option>
+
+                {% for code in original.vertices | sort %}
+                    <option value="{{ code }}">
+                        {{ country_names[code] }} ({{ code }})
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label>Latência estimada (ms)</label>
+
+            <input
+                type="number"
+                name="weight"
+                min="1"
+                step="1"
+            >
+        </fieldset>
+
+    {% endfor %}
+
+    <button type="submit">
+        Comparar propostas
+    </button>
+
+</form>
+
+{% if result %}
+
+    <h2>Resultado da simulação</h2>
+
+    {% if result.recommended %}
+
+        <h3>Proposta recomendada</h3>
+
+        <p>
+            {{ result.recommended.proposal.origin }}
+            —
+            {{ result.recommended.proposal.destination }}
+
+            ({{ result.recommended.proposal.weight }} ms)
+        </p>
+
+    {% else %}
+
+        <p>Nenhuma proposta apresentou benefícios.</p>
+
+    {% endif %}
+
+    <h2>Ranking das propostas</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Posição</th>
+                <th>Conexão</th>
+                <th>Latência estimada</th>
+                <th>Redução acumulada</th>
+                <th>Pares beneficiados</th>
+                <th>Ganho de conectividade</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for item in result.ranking %}
+                <tr>
+                    <td>{{ item.rank }}</td>
+
+                    <td>
+                        {{ item.proposal.origin }}
+                        —
+                        {{ item.proposal.destination }}
+                    </td>
+
+                    <td>{{ item.proposal.weight }} ms</td>
+
+                    <td>
+                        {{ item.comparison.total_reduction }} ms
+                    </td>
+
+                    <td>
+                        {{ item.comparison.improved_pairs_count }}
+                    </td>
+
+                    <td>
+                        {{ item.comparison.newly_connected_pairs_count }}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+{% endif %}
+
+{% endblock %}
