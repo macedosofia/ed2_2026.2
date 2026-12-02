@@ -193,3 +193,73 @@ class NetworkExpansionService:
             "improved_pairs": improved_pairs,
             "newly_connected_pairs": newly_connected_pairs,
         }
+
+
+    def simulate(self, origin, destination, weight):
+        proposal = self._validate_proposal(
+            origin, destination, weight
+        )
+
+        original_distances = self._calculate_distances(
+            self._graph
+        )
+
+        original_metrics = self._calculate_metrics(
+            original_distances
+        )
+
+        return self._simulate_validated(
+            proposal,
+            original_distances,
+            original_metrics,
+        )
+
+    def _simulate_validated(
+        self,
+        proposal,
+        original_distances,
+        original_metrics,
+    ):
+        origin, destination, weight = proposal
+
+        expanded_graph = self._clone_graph()
+
+        expanded_graph.add_edge(
+            origin, destination, weight
+        )
+
+        expanded_distances = self._calculate_distances(
+            expanded_graph
+        )
+
+        expanded_metrics = self._calculate_metrics(
+            expanded_distances
+        )
+
+        comparison = self._compare_distances(
+            original_distances,
+            expanded_distances,
+        )
+
+        return {
+            "proposal": {
+                "origin": origin,
+                "destination": destination,
+                "weight": weight,
+            },
+            "original": {
+                "vertices": self._graph.vertices(),
+                "edges": self._graph.edges(),
+                "metrics": original_metrics.copy(),
+            },
+            "expanded": {
+                "vertices": expanded_graph.vertices(),
+                "edges": expanded_graph.edges(),
+                "metrics": expanded_metrics,
+            },
+            "comparison": comparison,
+            "has_benefit": (
+                comparison["improved_pairs_count"] > 0
+                or comparison["newly_connected_pairs_count"] > 0
+            ),
+        }

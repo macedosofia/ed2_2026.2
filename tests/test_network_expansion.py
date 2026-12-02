@@ -1,7 +1,9 @@
 
 from unittest import TestCase
 from unittest.mock import patch
+from pathlib import Path
 
+from globalsim.persistence.network_json import load_network
 from globalsim.structures.graph import Graph
 from globalsim.services.network_expansion import NetworkExpansionService
 
@@ -440,3 +442,177 @@ class NetworkExpansionTests(TestCase):
         self.assertEqual(
             comparison["newly_connected_pairs_count"], 1
         )
+
+
+    def test_simulate_real_network_reference_scenario(self):
+        network_path = (
+            Path(__file__).resolve().parents[1]
+            / "globalsim"
+            / "data"
+            / "network.json"
+        )
+
+        original_file = network_path.read_bytes()
+
+        graph = load_network(network_path)
+        service = NetworkExpansionService(graph)
+
+        result = service.simulate("BR", "IT", 90)
+
+        original = result["original"]["metrics"]
+        expanded = result["expanded"]["metrics"]
+        comparison = result["comparison"]
+
+        self.assertEqual(original["total_pairs"], 28)
+        self.assertEqual(original["reachable_pairs"], 28)
+        self.assertEqual(original["unreachable_pairs"], 0)
+        self.assertEqual(original["total_latency"], 4995)
+        self.assertAlmostEqual(
+            original["average_latency"], 4995 / 28
+        )
+        self.assertEqual(original["max_latency"], 395)
+
+        self.assertEqual(expanded["total_pairs"], 28)
+        self.assertEqual(expanded["reachable_pairs"], 28)
+        self.assertEqual(expanded["unreachable_pairs"], 0)
+        self.assertEqual(expanded["total_latency"], 4435)
+        self.assertAlmostEqual(
+            expanded["average_latency"], 4435 / 28
+        )
+        self.assertEqual(expanded["max_latency"], 360)
+
+        self.assertEqual(comparison["total_reduction"], 560)
+        self.assertAlmostEqual(
+            comparison["average_reduction"], 20
+        )
+        self.assertAlmostEqual(
+            comparison["percentage_reduction"],
+            560 / 4995 * 100,
+        )
+
+        self.assertEqual(comparison["improved_pairs_count"], 8)
+        self.assertEqual(
+            comparison["newly_connected_pairs_count"], 0
+        )
+
+        self.assertTrue(result["has_benefit"])
+        self.assertEqual(graph.edge_count(), 7)
+        self.assertFalse(graph.has_edge("BR", "IT"))
+
+        self.assertEqual(
+            network_path.read_bytes(), original_file
+        )
+
+    def test_simulate_preserves_original_graph(self):
+        vertices = self.graph.vertices()
+        edges = self.graph.edges()
+
+        result = self.service.simulate("BR", "IT", 90)
+
+        self.assertEqual(self.graph.vertices(), vertices)
+        self.assertEqual(self.graph.edges(), edges)
+
+        self.assertEqual(
+            result["original"]["vertices"], vertices
+        )
+        self.assertEqual(
+            result["original"]["edges"], edges
+        )
+
+        self.assertEqual(
+            result["expanded"]["vertices"], vertices
+        )
+        self.assertEqual(
+            len(result["expanded"]["edges"]), 3
+        )
+
+        self.assertFalse(self.graph.has_edge("BR", "IT"))
+
+    def test_simulations_are_independent(self):
+        first = self.service.simulate("BR", "IT", 90)
+        second = self.service.simulate("BR", "JP", 40)
+
+        self.assertEqual(
+            first["original"], second["original"]
+        )
+
+        self.assertEqual(
+            first["expanded"]["metrics"]["reachable_pairs"],
+            3,
+        )
+
+        self.assertEqual(
+            second["expanded"]["metrics"]["reachable_pairs"],
+            6,
+        )
+
+        self.assertFalse(self.graph.has_edge("BR", "IT"))
+        self.assertFalse(self.graph.has_edge("BR", "JP"))
+
+        self.assertEqual(self.graph.edge_count(), 2)
+
+    def test_simulate_identifies_proposal_without_benefit(self):
+        result = self.service.simulate("BR", "IT", 300)
+
+        self.assertFalse(result["has_benefit"])
+        self.assertEqual(
+            result["comparison"]["total_reduction"], 0
+        )
+        self.assertEqual(
+            result["comparison"]["improved_pairs_count"], 0
+        )
+        self.assertEqual(
+            result["comparison"]["newly_connected_pairs_count"],
+            0,
+        )
+
+    def test_simulate_identifies_connectivity_benefit(self):
+        result = self.service.simulate("BR", "JP", 40)
+
+        self.assertTrue(result["has_benefit"])
+
+        self.assertEqual(
+            result["comparison"]["newly_connected_pairs_count"],
+            3,
+        )
+
+        self.assertEqual(
+            result["comparison"]["total_reduction"], 0
+        )
+
+        self.assertEqual(
+            result["expanded"]["metrics"]["unreachable_pairs"],
+            0,
+        )
+
+    def test_simulate_validates_before_calculating_distances(self):
+        with patch.object(
+            self.graph,
+            "dijkstra",
+            wraps=self.graph.dijkstra,
+        ) as dijkstra:
+
+            with self.assertRaises(ValueError):
+                self.service.simulate("BR", "BR", 90)
+
+            dijkstra.assert_not_called()
+
+    def test_simulate_calculates_original_distances_once(self):
+        with patch.object(
+            self.graph,
+            "dijkstra",
+            wraps=self.graph.dijkstra,
+        ) as dijkstra:
+
+            result = self.service.simulate(" it ", "br", 90)
+
+            self.assertEqual(dijkstra.call_count, 6)
+
+            self.assertEqual(
+                result["proposal"],
+                {
+                    "origin": "BR",
+                    "destination": "IT",
+                    "weight": 90,
+                },
+            )
