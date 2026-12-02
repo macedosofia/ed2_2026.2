@@ -1,0 +1,69 @@
+{% macro show_network(views, png_url, visits=()) %}
+<div class="network-visual" data-network-visual data-initial-view="{{ 'diagram' if visits else 'map' }}">
+    <div class="visual-toolbar">
+        <div class="segmented" role="group" aria-label="Visualização da rede" data-view-switch hidden>
+            <button type="button" class="button secondary" data-view-button="map" aria-pressed="false">Mapa</button>
+            <button type="button" class="button secondary" data-view-button="diagram" aria-pressed="false">Grafo simplificado</button>
+        </div>
+        <a class="text-link" href="{{ png_url }}">Abrir imagem PNG</a>
+    </div>
+    {% if visits %}
+    <div class="traversal-controls" data-step-controls hidden>
+        <button type="button" class="button secondary" data-step-delta="-1">Anterior</button>
+        <button type="button" class="button secondary" data-step-delta="1">Próximo</button>
+        <span data-step-status role="status"></span>
+    </div>
+    {% endif %}
+    <p class="scroll-hint">Deslize para ver a rede completa.</p>
+    {% for view_name, view, label in (
+        ('map', views.map, 'Mapa da rede internacional'),
+        ('diagram', views.diagram, 'Grafo simplificado com as latências das conexões')
+    ) %}
+    <figure class="view-panel" data-view-panel="{{ view_name }}">
+        <div class="network-canvas" tabindex="0" role="region" aria-label="{{ label }}">
+            <svg class="graph graph--{{ view_name }}" viewBox="0 0 {{ view.width }} {{ view.height }}"
+                 role="img" aria-label="{{ label }}">
+                {% if view_name == 'map' %}
+                <image href="{{ url_for('static', filename='images/world-map.webp') }}"
+                       width="{{ view.width }}" height="{{ view.height }}"/>
+                {% endif %}
+                {% for link in view.links %}
+                <path class="graph-edge{% if link.active %} is-highlighted{% endif %}" d="{{ link.shape }}">
+                    <title>{{ link.origin }} ↔ {{ link.destination }}: {{ link.weight }} ms</title>
+                </path>
+                {% endfor %}
+                {% if view_name == 'diagram' %}
+                    {% for link in view.links %}
+                    <text class="edge-label{% if link.active %} is-highlighted{% endif %}" text-anchor="middle"
+                          x="{{ link.label_x }}" y="{{ link.label_y }}">{{ link.weight }} ms</text>
+                    {% endfor %}
+                {% endif %}
+                {% for node in view.nodes %}
+                <g class="graph-node{% if node.active %} is-highlighted{% endif %}" data-graph-node="{{ node.code }}">
+                    <title>{{ node.code }}</title>
+                    <circle cx="{{ node.x }}" cy="{{ node.y }}" r="{{ 6 if view_name == 'map' else 24 }}"/>
+                    <text x="{{ node.label_x }}" y="{{ node.label_y }}" text-anchor="middle">{{ node.code }}</text>
+                </g>
+                {% endfor %}
+            </svg>
+        </div>
+        {% if view_name == 'map' %}
+        <figcaption>
+            Localização aproximada dos países. Base cartográfica: <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
+            {% if views.unmapped %}Sem coordenadas no mapa: {{ views.unmapped | join(', ') }}. Disponíveis no grafo simplificado.{% endif %}
+        </figcaption>
+        {% else %}
+        <figcaption>Os pesos das arestas representam a latência em milissegundos.</figcaption>
+        {% endif %}
+    </figure>
+    {% endfor %}
+    {% if visits %}
+    <div class="traversal">
+        <ol class="visit-order" aria-label="Ordem de visita">
+            {% for code in visits %}<li data-visit="{{ code }}">{{ code }}</li>{% endfor %}
+        </ol>
+    </div>
+    {% endif %}
+    <noscript><img class="png-fallback" src="{{ png_url }}" alt="Imagem PNG da rede internacional"></noscript>
+</div>
+{% endmacro %}

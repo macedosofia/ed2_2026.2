@@ -1,76 +1,53 @@
 <!doctype html>
 <html lang="pt-BR">
-
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
     <title>{% block title %}GlobalSIM{% endblock %}</title>
-
-    <link
-        rel="stylesheet"
-        href="{{ url_for('static', filename='css/style.css') }}"
-    >
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/interface.js') }}" defer></script>
 </head>
-
 <body>
-    <header>
-        <a class="brand" href="{{ url_for('countries.index') }}">
-            GlobalSIM
+    {% from "icons.html" import icon %}
+    {% macro nav_link(endpoint, label, symbol, related=()) %}
+        {% set active = request.endpoint == endpoint or request.endpoint in related %}
+        <a class="nav-link{% if active %} is-active{% endif %}" href="{{ url_for(endpoint) }}"
+           {% if active %}aria-current="page"{% endif %}>
+            {{ icon(symbol) }}<span>{{ label }}</span>
         </a>
-
-        <nav aria-label="Navegação principal">
-            <a href="{{ url_for('countries.country_list') }}">
-                Países
-            </a>
-
-            <a href="{{ url_for('countries.create') }}">
-                Cadastrar país
-            </a>
-
-            <a href="{{ url_for('countries.coverage') }}">
-                Consultar cobertura
-            </a>
-
-            <a href="{{ url_for('countries.instrumentation') }}">
-                Tabela Hash
-            </a>
-
-            <a href="{{ url_for('clients.client_list') }}">
-                Clientes
-            </a>
-
-            <a href="{{ url_for('clients.coverage') }}">
-                Cobertura de clientes
-            </a>
-
-            <a href="{{ url_for('clients.instrumentation') }}">
-                Árvore B
-            </a>
-
-            <a href="{{ url_for('network.index') }}">
-                Rede Internacional
-            </a>
-
-            <a href="{{ url_for('connectivity.index') }}">
-                Consulta de Conectividade
-            </a>
-
-            <a href="{{ url_for('trip_planner.plan_trip') }}">
-                Planejador Multidestinos
-            </a>
-        </nav>
+    {% endmacro %}
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <header class="mobile-header">
+        <a class="brand" href="{{ url_for('countries.index') }}">{{ icon('globe') }}GlobalSIM</a>
+        <button type="button" class="button secondary" aria-controls="menu" aria-expanded="false"
+                data-menu-toggle hidden>{{ icon('menu') }} Menu</button>
     </header>
-
-    <main>
+    <aside class="sidebar" id="menu">
+        <a class="brand desktop-brand" href="{{ url_for('countries.index') }}">
+            {{ icon('globe') }}<span>GlobalSIM<small>Conectividade internacional</small></span>
+        </a>
+        <nav aria-label="Navegação principal">
+            {{ nav_link('countries.index', 'Visão geral', 'home') }}
+            <p class="nav-title">Viagens e cobertura</p>
+            {{ nav_link('trip_planner.plan_trip', 'Planejador multidestinos', 'plane') }}
+            {{ nav_link('countries.coverage', 'Consultar cobertura', 'pin') }}
+            {{ nav_link('countries.country_list', 'Países atendidos', 'flag', ('countries.edit',)) }}
+            {{ nav_link('countries.create', 'Cadastrar país', 'plus') }}
+            <p class="nav-title">Clientes</p>
+            {{ nav_link('clients.client_list', 'Gerenciar clientes', 'users', ('clients.search', 'clients.detail', 'clients.create', 'clients.edit')) }}
+            {{ nav_link('clients.coverage', 'Cobertura de clientes', 'check') }}
+            <p class="nav-title">Rede e estruturas</p>
+            {{ nav_link('network.index', 'Rede Internacional', 'network', ('network.image',)) }}
+            {{ nav_link('connectivity.index', 'Consulta de conectividade', 'route') }}
+            {{ nav_link('countries.instrumentation', 'Tabela Hash', 'grid') }}
+            {{ nav_link('clients.instrumentation', 'Árvore B', 'tree') }}
+        </nav>
+    </aside>
+    <main id="conteudo" class="page-content{% block page_class %}{% endblock %}">
         {% for category, message in get_flashed_messages(with_categories=true) %}
-            <p class="message {{ category }}" role="alert">
-                {{ message }}
-            </p>
+            <p class="message {{ category }}" role="alert">{{ message }}</p>
         {% endfor %}
-
         {% block content %}{% endblock %}
     </main>
 </body>
-
 </html>

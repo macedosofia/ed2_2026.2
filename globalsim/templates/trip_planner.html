@@ -7,6 +7,7 @@
 <p class="message error" role="alert">{{ error }}</p>
 {% endif %}
 
+<div class="planner-grid">
 <form method="post" action="{{ url_for('trip_planner.plan_trip') }}">
     <label for="origin">País de origem (código)</label>
     <input id="origin" name="origin" value="{{ form.get('origin', '') }}"
@@ -32,6 +33,20 @@
 </form>
 
 {% if result %}
+<div class="planner-results">
+<section class="recommendation" aria-labelledby="recommendation">
+    <h2 id="recommendation">Recomendação</h2>
+    {% if result.pacote_recomendado %}
+    {% set package = result.pacote_recomendado %}
+    <dl>
+        <dt>Pacote recomendado</dt><dd>{{ package.nome }} ({{ package.codigo }})</dd>
+        <dt>Franquia</dt><dd>{{ package.dados_gb }} GB</dd>
+        <dt>Validade</dt><dd>{{ package.validade_dias }} dias</dd>
+    </dl>
+    {% endif %}
+    <p role="status">{{ result.justificativa }}</p>
+</section>
+
 <section aria-labelledby="trip">
     <h2 id="trip">Roteiro</h2>
     <dl>
@@ -51,18 +66,7 @@
     </ul>
 </section>
 
-<section aria-labelledby="recommendation">
-    <h2 id="recommendation">Recomendação</h2>
-    {% if result.pacote_recomendado %}
-    {% set package = result.pacote_recomendado %}
-    <dl>
-        <dt>Pacote recomendado</dt><dd>{{ package.nome }} ({{ package.codigo }})</dd>
-        <dt>Franquia</dt><dd>{{ package.dados_gb }} GB</dd>
-        <dt>Validade</dt><dd>{{ package.validade_dias }} dias</dd>
-    </dl>
-    {% endif %}
-    <p role="status">{{ result.justificativa }}</p>
-</section>
+
 
 {% if result.cliente_id is not none %}
 <section aria-labelledby="client">
@@ -92,5 +96,7 @@
     {% endif %}
 </section>
 {% endif %}
+</div>
 {% endif %}
+</div>
 {% endblock %}
