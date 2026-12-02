@@ -10,11 +10,13 @@ from globalsim.routes.clients import blueprint as clients_blueprint
 from globalsim.routes.connectivity import blueprint as connectivity_blueprint
 from globalsim.routes.countries import blueprint as countries_blueprint
 from globalsim.routes.network import blueprint as network_blueprint
+from globalsim.routes.network_expansion import blueprint as network_expansion_blueprint
 from globalsim.routes.trip_planner import create_trip_planner_blueprint
 
 from globalsim.services.clients import ClientService
 from globalsim.services.connectivity import ConnectivityService
 from globalsim.services.countries import CountryService
+from globalsim.services.network_expansion import NetworkExpansionService
 from globalsim.services.packages import PackageService
 from globalsim.services.trip_planner import TripPlannerService
 
@@ -49,6 +51,10 @@ def create_app(config=None):
         app.config["NETWORK_PATH"]
     )
 
+    app.extensions["network_expansion"] = NetworkExpansionService(
+        app.extensions["graph"]
+    )
+
     app.extensions["connectivity"] = ConnectivityService(
         client_service=app.extensions["clients"],
         country_service=app.extensions["countries"],
@@ -65,6 +71,7 @@ def create_app(config=None):
     app.register_blueprint(countries_blueprint)
     app.register_blueprint(clients_blueprint)
     app.register_blueprint(network_blueprint)
+    app.register_blueprint(network_expansion_blueprint)
     app.register_blueprint(connectivity_blueprint)
 
     app.register_blueprint(

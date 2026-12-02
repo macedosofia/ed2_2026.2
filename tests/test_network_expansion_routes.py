@@ -4,7 +4,6 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from globalsim.app import create_app
-from globalsim.routes.network_expansion import blueprint
 from globalsim.services.network_expansion import NetworkExpansionService
 
 
@@ -47,12 +46,6 @@ class NetworkExpansionRouteTests(TestCase):
         })
 
         self.graph = self.app.extensions["graph"]
-
-        self.app.extensions["network_expansion"] = (
-            NetworkExpansionService(self.graph)
-        )
-
-        self.app.register_blueprint(blueprint)
 
         self.web = self.app.test_client()
 
@@ -568,5 +561,45 @@ class NetworkExpansionRouteTests(TestCase):
 
         self.assertNotIn(
             'class="expansion-recommended"',
+            response.text,
+        )
+
+
+    def test_app_registers_network_expansion_service(self):
+        self.assertIn(
+            "network_expansion",
+            self.app.extensions,
+        )
+
+        service = self.app.extensions["network_expansion"]
+
+        self.assertIsInstance(
+            service,
+            NetworkExpansionService,
+        )
+
+        self.graph.add_vertex("ZZ")
+
+        result = service.get_original_network()
+
+        self.assertIn("ZZ", result["vertices"])
+
+    def test_main_menu_displays_network_expansion_link(self):
+        response = self.web.get("/")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            'href="/network-expansion"',
+            response.text,
+        )
+
+        self.assertIn(
+            "Simulador de Expansão",
+            response.text,
+        )
+
+        self.assertIn(
+            "Planejador Multidestinos",
             response.text,
         )
