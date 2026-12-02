@@ -1,5 +1,6 @@
 
 from unittest import TestCase
+from unittest.mock import patch
 
 from globalsim.structures.graph import Graph
 from globalsim.services.network_expansion import NetworkExpansionService
@@ -170,3 +171,109 @@ class NetworkExpansionTests(TestCase):
 
         with self.assertRaisesRegex(ValueError, "no máximo"):
             self.service._validate_proposals(proposals)
+
+
+    def test_calculate_distances_returns_unique_pairs(self):
+        distances = self.service._calculate_distances(self.graph)
+
+        expected_pairs = {
+            ("BR", "IT"),
+            ("BR", "JP"),
+            ("BR", "PT"),
+            ("IT", "JP"),
+            ("IT", "PT"),
+            ("JP", "PT"),
+        }
+
+        self.assertEqual(len(distances), 6)
+        self.assertEqual(set(distances), expected_pairs)
+
+    def test_calculate_distances_returns_real_shortest_path(self):
+        distances = self.service._calculate_distances(self.graph)
+
+        self.assertEqual(
+            distances[("BR", "IT")],
+            {
+                "caminho": ["BR", "PT", "IT"],
+                "latencia_total": 185,
+            },
+        )
+
+    def test_calculate_distances_handles_unreachable_pairs(self):
+        distances = self.service._calculate_distances(self.graph)
+
+        self.assertIsNone(distances[("BR", "JP")])
+        self.assertIsNone(distances[("IT", "JP")])
+        self.assertIsNone(distances[("JP", "PT")])
+
+    def test_calculate_distances_handles_empty_graph(self):
+        graph = Graph()
+
+        distances = self.service._calculate_distances(graph)
+
+        self.assertEqual(distances, {})
+
+    def test_calculate_distances_handles_single_vertex(self):
+        graph = Graph()
+        graph.add_vertex("BR")
+
+        distances = self.service._calculate_distances(graph)
+
+        self.assertEqual(distances, {})
+
+    def test_calculate_distances_calls_real_dijkstra_for_each_pair(self):
+        for code in ("ES", "FR", "US", "CA"):
+            self.graph.add_vertex(code)
+
+        with patch.object(
+            self.graph,
+            "dijkstra",
+            wraps=self.graph.dijkstra,
+        ) as dijkstra:
+
+            distances = self.service._calculate_distances(
+                self.graph
+            )
+
+            self.assertEqual(len(distances), 28)
+            self.assertEqual(dijkstra.call_count, 28)
+
+            called_pairs = [
+                call.args
+                for call in dijkstra.call_args_list
+            ]
+
+            self.assertEqual(len(set(called_pairs)), 28)
+            self.assertEqual(set(called_pairs), set(distances))
+
+            for origin, destination in called_pairs:
+                self.assertNotEqual(origin, destination)
+
+    def test_calculate_distances_uses_provided_graph(self):
+        cloned = self.service._clone_graph()
+        cloned.add_edge("BR", "IT", 90)
+
+        original_distances = self.service._calculate_distances(
+            self.graph
+        )
+
+        expanded_distances = self.service._calculate_distances(
+            cloned
+        )
+
+        self.assertEqual(
+            original_distances[("BR", "IT")]["latencia_total"],
+            185,
+        )
+
+        self.assertEqual(
+            expanded_distances[("BR", "IT")]["latencia_total"],
+            90,
+        )
+
+        self.assertEqual(
+            expanded_distances[("BR", "IT")]["caminho"],
+            ["BR", "IT"],
+        )
+
+        self.assertFalse(self.graph.has_edge("BR", "IT"))

@@ -1,3 +1,4 @@
+from itertools import combinations
 
 from globalsim.models.country import normalize_code
 from globalsim.structures.graph import Graph
@@ -87,3 +88,16 @@ class NetworkExpansionService:
             validated.append((origin, destination, weight))
 
         return validated
+
+
+    def _calculate_distances(self, graph):
+        distances = {}
+
+        vertices = sorted(graph.vertices())
+
+        for origin, destination in combinations(vertices, 2):
+            distances[(origin, destination)] = graph.dijkstra(
+                origin, destination
+            )
+
+        return distances
