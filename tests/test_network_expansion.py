@@ -616,3 +616,231 @@ class NetworkExpansionTests(TestCase):
                     "weight": 90,
                 },
             )
+
+
+    def test_ranking_prioritizes_connectivity_gain(self):
+        result = self.service.compare_proposals([
+            ("BR", "IT", 90),
+            ("BR", "JP", 40),
+        ])
+
+        ranking = result["ranking"]
+
+        self.assertEqual(len(ranking), 2)
+        self.assertEqual(ranking[0]["rank"], 1)
+        self.assertEqual(ranking[1]["rank"], 2)
+
+        self.assertEqual(
+            ranking[0]["proposal"]["destination"],
+            "JP",
+        )
+
+        self.assertEqual(
+            ranking[0]["comparison"]["newly_connected_pairs_count"],
+            3,
+        )
+
+        self.assertEqual(
+            ranking[1]["comparison"]["total_reduction"],
+            95,
+        )
+
+        self.assertEqual(
+            result["recommended"], ranking[0]
+        )
+
+    def test_ranking_prioritizes_total_latency_reduction(self):
+        graph = Graph()
+
+        for code in ("BR", "PT", "FR", "IT"):
+            graph.add_vertex(code)
+
+        graph.add_edge("BR", "PT", 100)
+        graph.add_edge("PT", "FR", 100)
+        graph.add_edge("FR", "IT", 100)
+
+        service = NetworkExpansionService(graph)
+
+        result = service.compare_proposals([
+            ("PT", "IT", 80),
+            ("BR", "FR", 50),
+            ("BR", "IT", 50),
+        ])
+
+        reductions = [
+            item["comparison"]["total_reduction"]
+            for item in result["ranking"]
+        ]
+
+        self.assertEqual(reductions, [350, 300, 240])
+
+        self.assertEqual(
+            result["recommended"]["proposal"],
+            {
+                "origin": "BR",
+                "destination": "IT",
+                "weight": 50,
+            },
+        )
+
+    def test_ranking_prioritizes_improved_pairs_count(self):
+        results = []
+
+        for destination, count in (("IT", 2), ("JP", 3)):
+            results.append({
+                "proposal": {
+                    "origin": "BR",
+                    "destination": destination,
+                    "weight": 90,
+                },
+                "comparison": {
+                    "newly_connected_pairs_count": 0,
+                    "total_reduction": 100,
+                    "improved_pairs_count": count,
+                },
+                "expanded": {
+                    "metrics": {
+                        "max_latency": 200,
+                    },
+                },
+            })
+
+        ranking = self.service._rank_proposals(results)
+
+        self.assertEqual(
+            ranking[0]["comparison"]["improved_pairs_count"],
+            3,
+        )
+
+        self.assertEqual(
+            ranking[0]["proposal"]["destination"],
+            "JP",
+        )
+
+    def test_ranking_prioritizes_lower_max_latency(self):
+        result = self.service.compare_proposals([
+            ("BR", "JP", 40),
+            ("PT", "JP", 40),
+        ])
+
+        ranking = result["ranking"]
+
+        self.assertEqual(
+            ranking[0]["expanded"]["metrics"]["max_latency"],
+            185,
+        )
+
+        self.assertEqual(
+            ranking[1]["expanded"]["metrics"]["max_latency"],
+            225,
+        )
+
+        self.assertEqual(
+            ranking[0]["proposal"]["origin"],
+            "JP",
+        )
+
+        self.assertEqual(
+            ranking[0]["proposal"]["destination"],
+            "PT",
+        )
+
+    def test_ranking_has_deterministic_tie_breaking(self):
+        proposals = [
+            ("IT", "JP", 40),
+            ("BR", "JP", 40),
+        ]
+
+        first = self.service.compare_proposals(proposals)
+
+        second = self.service.compare_proposals(
+            list(reversed(proposals))
+        )
+
+        self.assertEqual(
+            first["ranking"], second["ranking"]
+        )
+
+        self.assertEqual(
+            first["recommended"]["proposal"],
+            {
+                "origin": "BR",
+                "destination": "JP",
+                "weight": 40,
+            },
+        )
+
+    def test_comparison_does_not_recommend_without_benefit(self):
+        result = self.service.compare_proposals([
+            ("BR", "IT", 300),
+        ])
+
+        self.assertEqual(len(result["ranking"]), 1)
+        self.assertFalse(
+            result["ranking"][0]["has_benefit"]
+        )
+        self.assertIsNone(result["recommended"])
+
+    def test_comparison_calculates_original_distances_once(self):
+        proposals = [
+            ("BR", "IT", 90),
+            ("BR", "JP", 40),
+            ("PT", "JP", 60),
+        ]
+
+        with patch.object(
+            self.graph,
+            "dijkstra",
+            wraps=self.graph.dijkstra,
+        ) as dijkstra:
+
+            result = self.service.compare_proposals(
+                proposals
+            )
+
+            self.assertEqual(len(result["ranking"]), 3)
+            self.assertEqual(dijkstra.call_count, 6)
+
+    def test_comparison_preserves_independent_simulations(self):
+        original_edges = self.graph.edges()
+
+        result = self.service.compare_proposals([
+            ("BR", "IT", 90),
+            ("BR", "JP", 40),
+        ])
+
+        for item in result["ranking"]:
+            with self.subTest(proposal=item["proposal"]):
+                self.assertEqual(
+                    item["original"]["edges"],
+                    original_edges,
+                )
+
+                self.assertEqual(
+                    len(item["expanded"]["edges"]),
+                    len(original_edges) + 1,
+                )
+
+                self.assertEqual(
+                    item["original"],
+                    result["original"],
+                )
+
+        self.assertEqual(
+            self.graph.edges(), original_edges
+        )
+
+    def test_comparison_validates_all_proposals_before_dijkstra(self):
+        with patch.object(
+            self.graph,
+            "dijkstra",
+            wraps=self.graph.dijkstra,
+        ) as dijkstra:
+
+            with self.assertRaises(ValueError):
+                self.service.compare_proposals([
+                    ("BR", "IT", 90),
+                    ("IT", "BR", 100),
+                ])
+
+            dijkstra.assert_not_called()

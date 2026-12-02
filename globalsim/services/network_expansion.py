@@ -263,3 +263,80 @@ class NetworkExpansionService:
                 or comparison["newly_connected_pairs_count"] > 0
             ),
         }
+
+
+    def compare_proposals(self, proposals):
+        validated_proposals = self._validate_proposals(
+            proposals
+        )
+
+        original_distances = self._calculate_distances(
+            self._graph
+        )
+
+        original_metrics = self._calculate_metrics(
+            original_distances
+        )
+
+        results = []
+
+        for proposal in validated_proposals:
+            result = self._simulate_validated(
+                proposal,
+                original_distances,
+                original_metrics,
+            )
+
+            results.append(result)
+
+        ranking = self._rank_proposals(results)
+
+        recommended = (
+            ranking[0]
+            if ranking and ranking[0]["has_benefit"]
+            else None
+        )
+
+        return {
+            "original": {
+                "vertices": self._graph.vertices(),
+                "edges": self._graph.edges(),
+                "metrics": original_metrics,
+            },
+            "ranking": ranking,
+            "recommended": recommended,
+        }
+
+    def _rank_proposals(self, results):
+        ordered = sorted(
+            results,
+            key=self._ranking_key,
+        )
+
+        return [
+            {
+                **result,
+                "rank": position,
+            }
+            for position, result in enumerate(
+                ordered, start=1
+            )
+        ]
+
+    @staticmethod
+    def _ranking_key(result):
+        comparison = result["comparison"]
+        proposal = result["proposal"]
+        metrics = result["expanded"]["metrics"]
+
+        max_latency = metrics["max_latency"]
+
+        return (
+            -comparison["newly_connected_pairs_count"],
+            -comparison["total_reduction"],
+            -comparison["improved_pairs_count"],
+            max_latency if max_latency is not None else float("inf"),
+            proposal["origin"],
+            proposal["destination"],
+            proposal["weight"],
+        )
