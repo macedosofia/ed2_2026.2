@@ -70,6 +70,40 @@ def _country_names(vertices):
     return names
 
 
+def _form_rows(max_proposals):
+    if request.method == "GET":
+        return [
+            {"origin": "", "destination": "", "weight": ""}
+            for _ in range(3)
+        ]
+
+    origins = request.form.getlist("origin")
+    destinations = request.form.getlist("destination")
+    weights = request.form.getlist("weight")
+
+    count = min(
+        max_proposals,
+        max(1, len(origins), len(destinations), len(weights)),
+    )
+
+    return [
+        {
+            "origin": (
+                origins[i].strip().upper()
+                if i < len(origins) else ""
+            ),
+            "destination": (
+                destinations[i].strip().upper()
+                if i < len(destinations) else ""
+            ),
+            "weight": (
+                weights[i].strip()
+                if i < len(weights) else ""
+            ),
+        }
+        for i in range(count)
+    ]
+
 @blueprint.route(
     "/network-expansion",
     methods=["GET", "POST"],
@@ -109,6 +143,7 @@ def index():
             original["vertices"]
         ),
         max_proposals=service.MAX_PROPOSALS,
+        form_rows=_form_rows(service.MAX_PROPOSALS),
         result=result,
         error=error,
     ), status

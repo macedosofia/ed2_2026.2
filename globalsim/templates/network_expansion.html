@@ -76,55 +76,131 @@ Simulador de Expansão | GlobalSIM
 
 <h2>Propostas de expansão</h2>
 
-<form method="post"
-      action="{{ url_for('network_expansion.index') }}">
+{% macro proposal_row(row) %}
 
-    {% for index in range(3) %}
+    <fieldset class="expansion-proposal">
 
-        <fieldset>
-            <legend>Proposta {{ index + 1 }}</legend>
+        <legend class="proposal-title">
+            Proposta
+        </legend>
 
-            <label>Origem</label>
+        <label>
+            Origem
 
             <select name="origin">
                 <option value="">Selecione</option>
 
+                {% if row.origin and row.origin not in original.vertices %}
+                    <option value="{{ row.origin }}" selected>
+                        {{ row.origin }} (inválido)
+                    </option>
+                {% endif %}
+
                 {% for code in original.vertices | sort %}
-                    <option value="{{ code }}">
+                    <option value="{{ code }}"{% if row.origin == code %} selected{% endif %}>
                         {{ country_names[code] }} ({{ code }})
                     </option>
                 {% endfor %}
             </select>
+        </label>
 
-            <label>Destino</label>
+        <label>
+            Destino
 
             <select name="destination">
                 <option value="">Selecione</option>
 
+                {% if row.destination and row.destination not in original.vertices %}
+                    <option value="{{ row.destination }}" selected>
+                        {{ row.destination }} (inválido)
+                    </option>
+                {% endif %}
+
                 {% for code in original.vertices | sort %}
-                    <option value="{{ code }}">
+                    <option value="{{ code }}"{% if row.destination == code %} selected{% endif %}>
                         {{ country_names[code] }} ({{ code }})
                     </option>
                 {% endfor %}
             </select>
+        </label>
 
-            <label>Latência estimada (ms)</label>
+        <label>
+            Latência estimada (ms)
 
             <input
                 type="number"
                 name="weight"
                 min="1"
                 step="1"
+                value="{{ row.weight }}"
             >
-        </fieldset>
+        </label>
 
-    {% endfor %}
+        <button
+            type="button"
+            class="remove-proposal"
+            hidden
+        >
+            Remover proposta
+        </button>
+
+    </fieldset>
+
+{% endmacro %}
+
+<form
+    id="expansion-form"
+    method="post"
+    action="{{ url_for('network_expansion.index') }}"
+    data-max-proposals="{{ max_proposals }}"
+>
+
+    <p>
+        Adicione até {{ max_proposals }} propostas.
+        Cada conexão será simulada independentemente.
+    </p>
+
+    <div id="proposal-list">
+
+        {% for row in form_rows %}
+            {{ proposal_row(row) }}
+        {% endfor %}
+
+    </div>
+
+    <p>
+        Propostas:
+
+        <span id="proposal-count">
+            {{ form_rows | length }}
+        </span>
+
+        / {{ max_proposals }}
+    </p>
+
+    <button
+        type="button"
+        id="add-proposal"
+        hidden
+    >
+        + Adicionar proposta
+    </button>
 
     <button type="submit">
         Comparar propostas
     </button>
 
 </form>
+
+<template id="proposal-template">
+
+    {{ proposal_row({
+        "origin": "",
+        "destination": "",
+        "weight": ""
+    }) }}
+
+</template>
 
 {% if result %}
 
@@ -192,5 +268,10 @@ Simulador de Expansão | GlobalSIM
     </table>
 
 {% endif %}
+
+<script
+    src="{{ url_for('static', filename='js/network_expansion.js') }}"
+    defer
+></script>
 
 {% endblock %}

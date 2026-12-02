@@ -273,3 +273,65 @@ class NetworkExpansionRouteTests(TestCase):
             )
 
         self.assertFalse(self.clients_path.exists())
+
+
+    def test_get_displays_dynamic_proposal_controls(self):
+        response = self.web.get("/network-expansion")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('id="proposal-list"', response.text)
+        self.assertIn('id="proposal-template"', response.text)
+        self.assertIn('id="add-proposal"', response.text)
+        self.assertIn('data-max-proposals="20"', response.text)
+        self.assertIn(
+            "/static/js/network_expansion.js",
+            response.text,
+        )
+
+    def test_post_preserves_submitted_proposal(self):
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["90"],
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn('value="BR" selected', response.text)
+        self.assertIn('value="IT" selected', response.text)
+        self.assertIn('value="90"', response.text)
+
+    def test_invalid_post_preserves_submitted_values(self):
+        response = self._post_proposals(
+            ["BR"],
+            ["IT"],
+            ["0"],
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertIn('value="BR" selected', response.text)
+        self.assertIn('value="IT" selected', response.text)
+        self.assertIn('value="0"', response.text)
+
+    def test_post_rejects_more_than_maximum_proposals(self):
+        from itertools import combinations
+
+        proposals = [
+            (origin, destination)
+            for origin, destination in combinations(
+                self.graph.vertices(), 2
+            )
+            if not self.graph.has_edge(origin, destination)
+        ]
+
+        self.assertEqual(len(proposals), 21)
+
+        response = self._post_proposals(
+            [origin for origin, _ in proposals],
+            [destination for _, destination in proposals],
+            ["90"] * len(proposals),
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("no máximo 20 propostas", response.text)
