@@ -1,0 +1,127 @@
+
+{% macro render_graph(network, layout, names, graph_id, heading, proposal=none) %}
+
+<figure class="expansion-network">
+
+    <figcaption>
+        <h3>{{ heading }}</h3>
+
+        <p>
+            {{ network.vertices | length }} vértices |
+            {{ network.edges | length }} arestas
+        </p>
+    </figcaption>
+
+    <svg
+        class="expansion-graph"
+        data-graph="{{ graph_id }}"
+        viewBox="0 0 {{ layout.size }} {{ layout.size }}"
+        role="img"
+        aria-label="{{ heading }}"
+        xmlns="http://www.w3.org/2000/svg"
+    >
+
+        {% for origin, destination, weight in network.edges %}
+
+            {% set start = layout.positions[origin] %}
+            {% set end = layout.positions[destination] %}
+
+            {% set is_new = proposal is not none and (
+                (origin == proposal.origin and destination == proposal.destination)
+                or
+                (origin == proposal.destination and destination == proposal.origin)
+            ) %}
+
+            <g
+                class="graph-edge{% if is_new %} graph-edge-new{% endif %}"
+                data-edge-kind="{{ 'new' if is_new else 'existing' }}"
+                data-origin="{{ origin }}"
+                data-destination="{{ destination }}"
+                data-weight="{{ weight }}"
+            >
+
+                <title>
+                    {{ names[origin] }} -
+                    {{ names[destination] }}:
+                    {{ weight }} ms
+                </title>
+
+                <line
+                    x1="{{ start.x }}"
+                    y1="{{ start.y }}"
+                    x2="{{ end.x }}"
+                    y2="{{ end.y }}"
+                />
+
+                <text
+                    x="{{ (start.x + end.x) / 2 }}"
+                    y="{{ (start.y + end.y) / 2 - 8 }}"
+                    class="graph-weight"
+                    text-anchor="middle"
+                >
+                    {{ weight }} ms
+                </text>
+
+            </g>
+
+        {% endfor %}
+
+        {% for code in network.vertices | sort %}
+
+            {% set position = layout.positions[code] %}
+
+            {% set highlighted = proposal is not none and (
+                code == proposal.origin
+                or code == proposal.destination
+            ) %}
+
+            <g
+                class="graph-node{% if highlighted %} graph-node-highlighted{% endif %}"
+                data-code="{{ code }}"
+            >
+
+                <title>{{ names[code] }} ({{ code }})</title>
+
+                <circle
+                    cx="{{ position.x }}"
+                    cy="{{ position.y }}"
+                    r="23"
+                />
+
+                <text
+                    x="{{ position.x }}"
+                    y="{{ position.y + 4 }}"
+                    text-anchor="middle"
+                >
+                    {{ code }}
+                </text>
+
+            </g>
+
+        {% endfor %}
+
+    </svg>
+
+    {% if not network.vertices %}
+        <p>A rede não possui vértices.</p>
+    {% endif %}
+
+    <div class="graph-legend">
+
+        <span>
+            <i class="legend-existing"></i>
+            Conexão existente
+        </span>
+
+        {% if proposal is not none %}
+            <span>
+                <i class="legend-new"></i>
+                Nova conexão simulada
+            </span>
+        {% endif %}
+
+    </div>
+
+</figure>
+
+{% endmacro %}

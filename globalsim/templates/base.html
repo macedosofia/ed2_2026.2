@@ -29,7 +29,7 @@
         <nav aria-label="Navegação principal">
             {{ nav_link('countries.index', 'Visão geral', 'home') }}
             <p class="nav-title">Viagens e cobertura</p>
-            {{ nav_link('trip_planner.plan_trip', 'Planejador multidestinos', 'plane') }}
+            {{ nav_link('trip_planner.plan_trip', 'Planejador Multidestinos', 'plane') }}
             {{ nav_link('countries.coverage', 'Consultar cobertura', 'pin') }}
             {{ nav_link('countries.country_list', 'Países atendidos', 'flag', ('countries.edit',)) }}
             {{ nav_link('countries.create', 'Cadastrar país', 'plus') }}
@@ -39,6 +39,7 @@
             <p class="nav-title">Rede e estruturas</p>
             {{ nav_link('network.index', 'Rede Internacional', 'network', ('network.image',)) }}
             {{ nav_link('connectivity.index', 'Consulta de conectividade', 'route') }}
+            {{ nav_link('network_expansion.index', 'Simulador de Expansão', 'network') }}
             {{ nav_link('countries.instrumentation', 'Tabela Hash', 'grid') }}
             {{ nav_link('clients.instrumentation', 'Árvore B', 'tree') }}
         </nav>
