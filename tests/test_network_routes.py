@@ -99,6 +99,40 @@ class NetworkRoutesTests(unittest.TestCase):
                     response.text
                 )
 
+    def test_dijkstra_highlights_the_route_in_both_views(self):
+        response = self.web.get("/network?algorithm=dijkstra&origin=BR&destination=IT")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("BR → PT → FR → IT", response.text)
+        self.assertIn("185 ms", response.text)
+        self.assertIn('data-view-panel="map"', response.text)
+        self.assertIn('data-view-panel="diagram"', response.text)
+        self.assertEqual(response.text.count('class="graph-edge is-highlighted"'), 6)
+
+    def test_traversal_controls_use_the_graphs_visit_order(self):
+        for name, traversal in (("bfs", self.graph.bfs), ("dfs", self.graph.dfs)):
+            with self.subTest(algorithm=name):
+                response = self.web.get(f"/network?algorithm={name}&origin=BR")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('data-initial-view="diagram"', response.text)
+                self.assertIn("".join(
+                    f'<li data-visit="{code}">{code}</li>' for code in traversal("BR")
+                ), response.text)
+
+    def test_unmapped_country_remains_available_in_the_diagram(self):
+        self.graph.add_vertex("ZZ")
+
+        page = self.web.get("/network")
+        no_route = self.web.get("/network?algorithm=dijkstra&origin=BR&destination=ZZ")
+        bad_origin = self.web.get("/network?algorithm=bfs&origin=XX")
+
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Sem coordenadas no mapa: ZZ", page.text)
+        self.assertEqual(page.text.count('data-graph-node="ZZ"'), 1)
+        self.assertEqual(no_route.status_code, 200)
+        self.assertIn("Nenhum caminho encontrado", no_route.text)
+        self.assertEqual(bad_origin.status_code, 400)
+
     def test_navigation_contains_network_link(self):
         response = self.web.get("/")
 

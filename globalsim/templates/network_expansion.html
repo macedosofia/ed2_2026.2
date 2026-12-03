@@ -14,12 +14,13 @@ Simulador de Expansão | GlobalSIM
     href="{{ url_for('static', filename='css/network_expansion.css') }}"
 >
 
-<h1>Simulador Inteligente de Expansão da Rede Internacional</h1>
-
-<p>
-    Simule novas conexões entre países e compare
-    os benefícios para a rede internacional.
-</p>
+<div class="page-heading">
+    <div>
+        <h1>Simulador Inteligente de Expansão</h1>
+        <p>Simule novas conexões entre países e compare os benefícios para a rede internacional.</p>
+    </div>
+    <a class="button secondary" href="{{ url_for('network.index') }}">Ver rede internacional</a>
+</div>
 
 {% if error %}
     <p class="message error" role="alert">
@@ -27,9 +28,10 @@ Simulador de Expansão | GlobalSIM
     </p>
 {% endif %}
 
-<h2>Rede original</h2>
+<section class="surface" aria-labelledby="original-title">
+<h2 id="original-title">Rede original</h2>
 
-<table>
+<div class="table-wrapper"><table>
     <thead>
         <tr>
             <th>Indicador</th>
@@ -79,7 +81,7 @@ Simulador de Expansão | GlobalSIM
             </td>
         </tr>
     </tbody>
-</table>
+</table></div>
 
 <h2>Topologia da rede original</h2>
 
@@ -91,6 +93,7 @@ Simulador de Expansão | GlobalSIM
     "Grafo original"
 ) }}
 
+</section>
 
 <h2>Propostas de expansão</h2>
 
@@ -244,7 +247,7 @@ Simulador de Expansão | GlobalSIM
 
     <h2>Ranking das propostas</h2>
 
-    <table>
+    <div class="table-wrapper"><table>
         <thead>
             <tr>
                 <th>Posição</th>
@@ -284,7 +287,7 @@ Simulador de Expansão | GlobalSIM
             {% endfor %}
         </tbody>
 
-    </table>
+    </table></div>
 
     {% include "_network_expansion_results.html" %}
 

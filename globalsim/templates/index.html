@@ -1,1 +1,40 @@
-{% extends "base.html" %}{% block content %}<h1>Internet para sua próxima viagem</h1><p>Consulte a cobertura internacional da GlobalSIM e gerencie os países atendidos.</p><p><a class="button" href="{{ url_for('countries.coverage') }}">Verificar cobertura</a> <a href="{{ url_for('countries.country_list') }}">Ver países atendidos</a></p><section><h2>Como funciona</h2><p>Cada país é localizado pelo seu código de duas letras em uma Tabela Hash. Cadastros e alterações são persistidos em JSON.</p><a href="{{ url_for('countries.instrumentation') }}">Observar a estrutura</a></section>{% endblock %}
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}GlobalSIM | Internet para sua próxima viagem{% endblock %}
+{% block page_class %} home-page{% endblock %}
+{% block content %}
+    <section class="home-hero" aria-labelledby="titulo">
+        <img src="{{ url_for('static', filename='images/lisboa.webp') }}" alt="Vista panorâmica de Lisboa">
+        <div class="hero-content">
+            <h1 id="titulo">Internet para sua próxima viagem</h1>
+            <p>Encontre cobertura internacional e descubra qual pacote eSIM atende ao seu roteiro.</p>
+            <form class="hero-search" method="get" action="{{ url_for('countries.coverage') }}">
+                <label for="hero-country">Para onde você vai?</label>
+                <div class="hero-search-row">
+                    <input id="hero-country" name="codigo" placeholder="Código do país, ex.: PT"
+                           maxlength="2" pattern="[A-Za-z]{2}" required>
+                    <button type="submit">Verificar cobertura</button>
+                </div>
+            </form>
+        </div>
+        <span class="hero-location">{{ icon('pin') }} Lisboa, Portugal</span>
+    </section>
+
+    <div class="home-links">
+        {% for endpoint, icon_name, label, description in (
+            ('trip_planner.plan_trip', 'plane', 'Planejar viagem', 'Selecione vários destinos e encontre um pacote para o roteiro.'),
+            ('countries.country_list', 'flag', 'Países atendidos', 'Consulte operadoras e tecnologias disponíveis por país.'),
+            ('network.index', 'network', 'Explorar a rede', 'Veja os países conectados, as rotas e suas latências.')
+        ) %}
+            <a class="home-card" href="{{ url_for(endpoint) }}">
+                <span class="card-icon">{{ icon(icon_name) }}</span>
+                <span><strong>{{ label }}</strong><small>{{ description }}</small></span>
+                {{ icon('arrow') }}
+            </a>
+        {% endfor %}
+    </div>
+    <p class="photo-credit">
+        Foto: <a href="https://commons.wikimedia.org/wiki/File:Lissabon_-_Sao_Pedro_de_Alcantara.jpg">Ingo Mehling</a>
+        · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · convertida para WebP.
+    </p>
+{% endblock %}

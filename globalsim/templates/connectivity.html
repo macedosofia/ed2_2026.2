@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "network_visual.html" import show_network %}
 
 {% block title %}
 Consulta de Conectividade - GlobalSIM
@@ -68,7 +69,7 @@ Consulta de Conectividade - GlobalSIM
 </form>
 
 {% if result %}
-
+<div class="result-grid">
     <section>
         <h2>Dados do cliente</h2>
 
@@ -186,7 +187,7 @@ Consulta de Conectividade - GlobalSIM
         {% endif %}
     </section>
 
-    <section>
+    <section class="wide">
         <h2>Rota de menor latência</h2>
 
         <p>
@@ -237,20 +238,8 @@ Consulta de Conectividade - GlobalSIM
 
             <h3>Visualização da rota</h3>
 
-            <img
-                src="{{ url_for(
-                    'network.image',
-                    path=result.rota.caminho
-                ) }}"
-                alt="Grafo internacional com a rota calculada
-                     destacada em verde."
-                style="max-width: 100%; height: auto;"
-            >
-
-            <p>
-                Os países e as conexões destacados em verde
-                representam o caminho de menor latência.
-            </p>
+            {{ show_network(views, url_for('network.image', path=result.rota.caminho)) }}
+            <p>Os países e as conexões destacados representam o caminho de menor latência.</p>
 
         {% endif %}
 
@@ -261,6 +250,7 @@ Consulta de Conectividade - GlobalSIM
         </p>
     </section>
 
+</div>
 {% endif %}
 
 <p>

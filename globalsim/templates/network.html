@@ -1,110 +1,81 @@
 {% extends "base.html" %}
-
-{% block title %}
-Rede Internacional - GlobalSIM
-{% endblock %}
-
+{% from "network_visual.html" import show_network %}
+{% block title %}Rede Internacional | GlobalSIM{% endblock %}
 {% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Rede internacional</h1>
+        <p>Explore as conexões entre países e compare percursos na rede.</p>
+    </div>
+    <a class="button secondary" href="{{ url_for('connectivity.index') }}">Consultar conectividade</a>
+</div>
 
-<h1>Rede internacional</h1>
+<dl class="network-metrics">
+    <div><dt>Países na rede</dt><dd>{{ vertex_count }}</dd></div>
+    <div><dt>Conexões</dt><dd>{{ edge_count }}</dd></div>
+    <div><dt>Tipo de grafo</dt><dd>Ponderado e não direcionado</dd></div>
+</dl>
 
-<p>
-    Visualize a infraestrutura de conexões internacionais
-    da GlobalSIM, representada por um grafo ponderado
-    e não direcionado.
-</p>
-
-<section>
-    <h2>Informações da rede</h2>
-
-    <dl>
-        <dt>Quantidade de países (vértices)</dt>
-        <dd>{{ vertex_count }}</dd>
-
-        <dt>Quantidade de conexões (arestas)</dt>
-        <dd>{{ edge_count }}</dd>
-
-        <dt>Tipo de grafo</dt>
-        <dd>Ponderado e não direcionado</dd>
-
-        <dt>Unidade dos pesos</dt>
-        <dd>Milissegundos (ms)</dd>
-    </dl>
-</section>
-
-<section>
-    <h2>Visualização do grafo</h2>
-
-    <img
-        src="{{ url_for('network.image') }}"
-        alt="Grafo da rede internacional com países,
-             conexões e respectivas latências."
-        style="max-width: 100%; height: auto;"
-    >
-
-    <p>
-        Os vértices representam os países.
-        As arestas representam as conexões internacionais
-        e seus pesos correspondem às latências.
-    </p>
-</section>
-
-<section>
-    <h2>Países presentes na rede</h2>
-
+<section class="surface network-workspace" aria-labelledby="network-title">
+    <h2 id="network-title">Visualização do grafo</h2>
     {% if vertices %}
-
-        <p>{{ vertices | join(', ') }}</p>
-
+        <form class="network-form" method="get" action="{{ url_for('network.index') }}" data-network-form>
+            <label>Algoritmo
+                <select name="algorithm">
+                    <option value="dijkstra" {% if algorithm == 'dijkstra' %}selected{% endif %}>Dijkstra · Menor latência</option>
+                    <option value="bfs" {% if algorithm == 'bfs' %}selected{% endif %}>BFS · Busca em largura</option>
+                    <option value="dfs" {% if algorithm == 'dfs' %}selected{% endif %}>DFS · Busca em profundidade</option>
+                </select>
+            </label>
+            <label>Origem
+                <select name="origin" required>
+                    <option value="">Selecione</option>
+                    {% for code in vertices %}<option value="{{ code }}" {% if origin == code %}selected{% endif %}>{{ code }}</option>{% endfor %}
+                </select>
+            </label>
+            <label data-network-destination>Destino
+                <select name="destination">
+                    <option value="">Selecione</option>
+                    {% for code in vertices %}<option value="{{ code }}" {% if destination == code %}selected{% endif %}>{{ code }}</option>{% endfor %}
+                </select>
+            </label>
+            <button type="submit">Executar</button>
+        </form>
+        {% if error %}
+            <p class="message error" role="alert">{{ error }}</p>
+        {% elif route %}
+            <p class="message success" role="status">
+                <strong>{{ route.caminho | join(' → ') }}</strong>
+                · Latência total: <strong>{{ route.latencia_total }} ms</strong>
+            </p>
+        {% elif visits %}
+            <p class="traversal-summary"><strong>{{ algorithm | upper }} a partir de {{ origin }}</strong> · {{ visits | length }} países visitados</p>
+        {% elif algorithm == 'dijkstra' %}
+            <p class="message error" role="status">Nenhum caminho encontrado entre {{ origin }} e {{ destination }}.</p>
+        {% endif %}
+        {{ show_network(views, url_for('network.image', path=route.caminho) if route else url_for('network.image'), visits) }}
     {% else %}
-
         <p>Nenhum país presente na rede.</p>
-
     {% endif %}
 </section>
 
-<section>
-    <h2>Conexões internacionais</h2>
-
+<section class="surface" aria-labelledby="connections-title">
+    <h2 id="connections-title">Conexões internacionais</h2>
     {% if edges %}
-
         <div class="table-wrapper">
-
             <table>
                 <thead>
-                    <tr>
-                        <th>País</th>
-                        <th>País conectado</th>
-                        <th>Latência</th>
-                    </tr>
+                    <tr><th>País</th><th>País conectado</th><th>Latência</th></tr>
                 </thead>
-
                 <tbody>
                     {% for origin, destination, weight in edges %}
-
-                        <tr>
-                            <td>{{ origin }}</td>
-                            <td>{{ destination }}</td>
-                            <td>{{ weight }} ms</td>
-                        </tr>
-
+                    <tr><td>{{ origin }}</td><td>{{ destination }}</td><td>{{ weight }} ms</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
-
         </div>
-
     {% else %}
-
         <p>Nenhuma conexão cadastrada na rede.</p>
-
     {% endif %}
 </section>
-
-<p>
-    <a href="{{ url_for('countries.index') }}">
-        Voltar para a página inicial
-    </a>
-</p>
-
 {% endblock %}
