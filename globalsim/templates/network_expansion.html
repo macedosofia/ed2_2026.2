@@ -1,0 +1,322 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Simulador de Expansão | GlobalSIM
+{% endblock %}
+
+{% block content %}
+
+{% from "_network_expansion_graph.html" import render_graph %}
+
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='css/network_expansion.css') }}"
+>
+
+<div class="page-heading">
+    <div>
+        <h1>Simulador Inteligente de Expansão</h1>
+        <p>Simule novas conexões entre países e compare os benefícios para a rede internacional.</p>
+    </div>
+    <a class="button secondary" href="{{ url_for('network.index') }}">Ver rede internacional</a>
+</div>
+
+{% if error %}
+    <p class="message error" role="alert">
+        {{ error }}
+    </p>
+{% endif %}
+
+<section class="surface" aria-labelledby="original-title">
+<h2 id="original-title">Rede original</h2>
+
+<div class="table-wrapper"><table>
+    <thead>
+        <tr>
+            <th>Indicador</th>
+            <th>Valor</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        <tr>
+            <td>Países</td>
+            <td>{{ original.vertices | length }}</td>
+        </tr>
+
+        <tr>
+            <td>Conexões</td>
+            <td>{{ original.edges | length }}</td>
+        </tr>
+
+        <tr>
+            <td>Pares distintos</td>
+            <td>{{ original.metrics.total_pairs }}</td>
+        </tr>
+
+        <tr>
+            <td>Pares alcançáveis</td>
+            <td>{{ original.metrics.reachable_pairs }}</td>
+        </tr>
+
+        <tr>
+            <td>Pares inalcançáveis</td>
+            <td>{{ original.metrics.unreachable_pairs }}</td>
+        </tr>
+
+        <tr>
+            <td>Latência acumulada</td>
+            <td>{{ original.metrics.total_latency }} ms</td>
+        </tr>
+
+        <tr>
+            <td>Latência média</td>
+            <td>
+                {% if original.metrics.average_latency is not none %}
+                    {{ "%.2f" | format(original.metrics.average_latency) }} ms
+                {% else %}
+                    Indisponível
+                {% endif %}
+            </td>
+        </tr>
+    </tbody>
+</table></div>
+
+<h2>Topologia da rede original</h2>
+
+{{ render_graph(
+    original,
+    graph_layout,
+    country_names,
+    "original",
+    "Grafo original"
+) }}
+
+</section>
+
+<h2>Propostas de expansão</h2>
+
+{% macro proposal_row(row) %}
+
+    <fieldset class="expansion-proposal">
+
+        <legend class="proposal-title">
+            Proposta
+        </legend>
+
+        <label>
+            Origem
+
+            <select name="origin">
+                <option value="">Selecione</option>
+
+                {% if row.origin and row.origin not in original.vertices %}
+                    <option value="{{ row.origin }}" selected>
+                        {{ row.origin }} (inválido)
+                    </option>
+                {% endif %}
+
+                {% for code in original.vertices | sort %}
+                    <option value="{{ code }}"{% if row.origin == code %} selected{% endif %}>
+                        {{ country_names[code] }} ({{ code }})
+                    </option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>
+            Destino
+
+            <select name="destination">
+                <option value="">Selecione</option>
+
+                {% if row.destination and row.destination not in original.vertices %}
+                    <option value="{{ row.destination }}" selected>
+                        {{ row.destination }} (inválido)
+                    </option>
+                {% endif %}
+
+                {% for code in original.vertices | sort %}
+                    <option value="{{ code }}"{% if row.destination == code %} selected{% endif %}>
+                        {{ country_names[code] }} ({{ code }})
+                    </option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>
+            Latência estimada (ms)
+
+            <input
+                type="number"
+                name="weight"
+                min="1"
+                step="1"
+                value="{{ row.weight }}"
+            >
+        </label>
+
+        <button
+            type="button"
+            class="remove-proposal"
+            hidden
+        >
+            Remover proposta
+        </button>
+
+    </fieldset>
+
+{% endmacro %}
+
+<form
+    id="expansion-form"
+    method="post"
+    action="{{ url_for('network_expansion.index') }}"
+    data-max-proposals="{{ max_proposals }}"
+>
+
+    <p>
+        Adicione até {{ max_proposals }} propostas.
+        Cada conexão será simulada independentemente.
+    </p>
+
+    <div id="proposal-list">
+
+        {% for row in form_rows %}
+            {{ proposal_row(row) }}
+        {% endfor %}
+
+    </div>
+
+    <p>
+        Propostas:
+
+        <span id="proposal-count">
+            {{ form_rows | length }}
+        </span>
+
+        / {{ max_proposals }}
+    </p>
+
+    <button
+        type="button"
+        id="add-proposal"
+        hidden
+    >
+        + Adicionar proposta
+    </button>
+
+    <button type="submit">
+        Comparar propostas
+    </button>
+
+</form>
+
+<template id="proposal-template">
+
+    {{ proposal_row({
+        "origin": "",
+        "destination": "",
+        "weight": ""
+    }) }}
+
+</template>
+
+{% if result %}
+
+    <h2>Resultado da simulação</h2>
+
+    {% if result.recommended %}
+
+        <h3>Proposta recomendada</h3>
+
+        <p>
+            {{ result.recommended.proposal.origin }}
+            —
+            {{ result.recommended.proposal.destination }}
+
+            ({{ result.recommended.proposal.weight }} ms)
+        </p>
+
+    {% else %}
+
+        <p>Nenhuma proposta apresentou benefícios.</p>
+
+    {% endif %}
+
+    <h2>Ranking das propostas</h2>
+
+    <div class="table-wrapper"><table>
+        <thead>
+            <tr>
+                <th>Posição</th>
+                <th>Conexão</th>
+                <th>Latência estimada</th>
+                <th>Redução acumulada</th>
+                <th>Pares beneficiados</th>
+                <th>Ganho de conectividade</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for item in result.ranking %}
+                <tr>
+                    <td>{{ item.rank }}</td>
+
+                    <td>
+                        {{ item.proposal.origin }}
+                        —
+                        {{ item.proposal.destination }}
+                    </td>
+
+                    <td>{{ item.proposal.weight }} ms</td>
+
+                    <td>
+                        {{ item.comparison.total_reduction }} ms
+                    </td>
+
+                    <td>
+                        {{ item.comparison.improved_pairs_count }}
+                    </td>
+
+                    <td>
+                        {{ item.comparison.newly_connected_pairs_count }}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+
+    </table></div>
+
+    {% include "_network_expansion_results.html" %}
+
+    <h2>Visualização das redes expandidas</h2>
+
+    <div class="expansion-graph-grid">
+
+        {% for item in result.ranking %}
+
+            {{ render_graph(
+                item.expanded,
+                graph_layout,
+                country_names,
+                "expanded-" ~ item.rank,
+                "Proposta " ~ item.rank ~ ": "
+                    ~ item.proposal.origin ~ " - "
+                    ~ item.proposal.destination,
+                item.proposal
+            ) }}
+
+        {% endfor %}
+
+    </div>
+
+{% endif %}
+
+<script
+    src="{{ url_for('static', filename='js/network_expansion.js') }}"
+    defer
+></script>
+
+{% endblock %}

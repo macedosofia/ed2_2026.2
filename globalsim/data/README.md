@@ -26,3 +26,13 @@ cp "$backup_file" data/countries.json
 Use uma lista JSON válida, códigos únicos com duas letras e UTF-8. Arquivos
 inválidos são rejeitados sem sobrescrita. Os testes usam cópias temporárias,
 preservando tanto a base de uso quanto o arquivo de demonstração.
+
+## Coordenadas para a visualização geográfica
+
+`country_coordinates.json` contém posições aproximadas em longitude e latitude
+e serve à apresentação da rede no mapa. As posições vêm dos pontos de rótulo de
+[Admin 0 Countries, Natural Earth](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_admin_0_countries.geojson),
+com ajustes pontuais para separar marcadores próximos. A imagem de fundo usa a
+[camada Land de Natural Earth](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson).
+Os dados cartográficos são [de domínio público](https://www.naturalearthdata.com/about/terms-of-use/).
+As arestas e latências vêm de `network.json`.

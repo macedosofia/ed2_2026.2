@@ -1,0 +1,364 @@
+
+{% macro format_metric(value, decimals=0, unit="ms") %}
+    {% if value is none %}
+        Indisponível
+    {% elif decimals == 2 %}
+        {{ "%.2f" | format(value) }} {{ unit }}
+    {% else %}
+        {{ value }} {{ unit }}
+    {% endif %}
+{% endmacro %}
+
+{% macro comparison_bar(label, before, after, decimals=0) %}
+
+    {% set scale = [before or 0, after or 0, 1] | max %}
+
+    <div class="expansion-comparison">
+
+        <h4>{{ label }}</h4>
+
+        <p>
+            Original:
+            {{ format_metric(before, decimals) }}
+        </p>
+
+        {% if before is not none %}
+            <progress
+                class="comparison-original"
+                value="{{ before }}"
+                max="{{ scale }}"
+                aria-label="{{ label }} original"
+            ></progress>
+        {% endif %}
+
+        <p>
+            Expandida:
+            {{ format_metric(after, decimals) }}
+        </p>
+
+        {% if after is not none %}
+            <progress
+                class="comparison-expanded"
+                value="{{ after }}"
+                max="{{ scale }}"
+                aria-label="{{ label }} expandida"
+            ></progress>
+        {% endif %}
+
+    </div>
+
+{% endmacro %}
+
+<h2>Indicadores comparativos de desempenho</h2>
+
+<p>
+    Cada proposta é comparada com a mesma rede original.
+    As expansões não são acumuladas.
+</p>
+
+{% for item in result.ranking %}
+
+    {% set before = item.original.metrics %}
+    {% set after = item.expanded.metrics %}
+    {% set comparison = item.comparison %}
+
+    <section
+        class="expansion-result"
+        data-scenario-rank="{{ item.rank }}"
+    >
+
+        <h3>
+            {{ item.rank }}º lugar:
+            {{ country_names[item.proposal.origin] }}
+            —
+            {{ country_names[item.proposal.destination] }}
+            ({{ item.proposal.weight }} ms)
+        </h3>
+
+        {% if result.recommended and item.rank == result.recommended.rank %}
+
+            <p class="expansion-recommended">
+                Expansão recomendada pelo simulador.
+            </p>
+
+        {% elif not item.has_benefit %}
+
+            <p class="expansion-no-benefit">
+                Esta expansão não apresenta benefícios.
+            </p>
+
+        {% endif %}
+
+        <div class="expansion-metric-grid">
+
+            <div class="expansion-metric">
+                <span>Redução acumulada</span>
+                <strong>
+                    {{ comparison.total_reduction }} ms
+                </strong>
+            </div>
+
+            <div class="expansion-metric">
+                <span>Redução percentual</span>
+                <strong>
+                    {{ format_metric(
+                        comparison.percentage_reduction,
+                        2,
+                        "%"
+                    ) }}
+                </strong>
+            </div>
+
+            <div class="expansion-metric">
+                <span>Redução média por par comparável</span>
+                <strong>
+                    {{ format_metric(
+                        comparison.average_reduction,
+                        2
+                    ) }}
+                </strong>
+            </div>
+
+            <div class="expansion-metric">
+                <span>Pares com latência reduzida</span>
+                <strong>
+                    {{ comparison.improved_pairs_count }}
+                </strong>
+            </div>
+
+            <div class="expansion-metric">
+                <span>Novos pares alcançáveis</span>
+                <strong>
+                    {{ comparison.newly_connected_pairs_count }}
+                </strong>
+            </div>
+
+            <div class="expansion-metric">
+                <span>Pares comparáveis</span>
+                <strong>
+                    {{ comparison.comparable_pairs }}
+                </strong>
+            </div>
+
+        </div>
+
+        <h4>Comparação das métricas da rede</h4>
+
+        <div class="expansion-table-scroll">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Indicador</th>
+                        <th>Original</th>
+                        <th>Expandida</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td>Pares distintos</td>
+                        <td>{{ before.total_pairs }}</td>
+                        <td>{{ after.total_pairs }}</td>
+                    </tr>
+
+                    <tr>
+                        <td>Pares alcançáveis</td>
+                        <td>{{ before.reachable_pairs }}</td>
+                        <td>{{ after.reachable_pairs }}</td>
+                    </tr>
+
+                    <tr>
+                        <td>Pares inalcançáveis</td>
+                        <td>{{ before.unreachable_pairs }}</td>
+                        <td>{{ after.unreachable_pairs }}</td>
+                    </tr>
+
+                    <tr>
+                        <td>Latência acumulada</td>
+                        <td>{{ before.total_latency }} ms</td>
+                        <td>{{ after.total_latency }} ms</td>
+                    </tr>
+
+                    <tr>
+                        <td>Latência média</td>
+                        <td>
+                            {{ format_metric(
+                                before.average_latency, 2
+                            ) }}
+                        </td>
+                        <td>
+                            {{ format_metric(
+                                after.average_latency, 2
+                            ) }}
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>Latência máxima</td>
+                        <td>
+                            {{ format_metric(before.max_latency) }}
+                        </td>
+                        <td>
+                            {{ format_metric(after.max_latency) }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="expansion-comparison-grid">
+
+            {{ comparison_bar(
+                "Latência média",
+                before.average_latency,
+                after.average_latency,
+                2
+            ) }}
+
+            {{ comparison_bar(
+                "Latência máxima",
+                before.max_latency,
+                after.max_latency
+            ) }}
+
+            {{ comparison_bar(
+                "Latência acumulada",
+                before.total_latency,
+                after.total_latency
+            ) }}
+
+        </div>
+
+        {% if comparison.newly_connected_pairs_count > 0 %}
+
+            <p class="expansion-note">
+                A expansão criou novos pares alcançáveis.
+                Por isso, a latência acumulada, média ou máxima
+                pode aumentar mesmo com o ganho de conectividade.
+            </p>
+
+        {% endif %}
+
+        <p class="expansion-note">
+            As reduções são calculadas exclusivamente
+            sobre os pares alcançáveis nos dois cenários.
+        </p>
+
+        <h4>Caminhos beneficiados pelo Dijkstra</h4>
+
+        {% if comparison.improved_pairs %}
+
+            <div class="expansion-table-scroll">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Origem</th>
+                            <th>Destino</th>
+                            <th>Caminho original</th>
+                            <th>Latência original</th>
+                            <th>Caminho expandido</th>
+                            <th>Nova latência</th>
+                            <th>Redução</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for pair in comparison.improved_pairs %}
+
+                            <tr data-pair-kind="improved">
+
+                                <td>{{ pair.origin }}</td>
+                                <td>{{ pair.destination }}</td>
+
+                                <td>
+                                    {{ pair.before.caminho | join(" → ") }}
+                                </td>
+
+                                <td>
+                                    {{ pair.before.latencia_total }} ms
+                                </td>
+
+                                <td>
+                                    {{ pair.after.caminho | join(" → ") }}
+                                </td>
+
+                                <td>
+                                    {{ pair.after.latencia_total }} ms
+                                </td>
+
+                                <td class="expansion-reduction">
+                                    {{ pair.reduction }} ms
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <p>Nenhum par apresentou redução de latência.</p>
+
+        {% endif %}
+
+        <h4>Novos caminhos alcançáveis</h4>
+
+        {% if comparison.newly_connected_pairs %}
+
+            <div class="expansion-table-scroll">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Origem</th>
+                            <th>Destino</th>
+                            <th>Situação original</th>
+                            <th>Novo caminho</th>
+                            <th>Latência</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for pair in comparison.newly_connected_pairs %}
+
+                            <tr data-pair-kind="newly-connected">
+
+                                <td>{{ pair.origin }}</td>
+                                <td>{{ pair.destination }}</td>
+                                <td>Inalcançável</td>
+
+                                <td>
+                                    {{ pair.after.caminho | join(" → ") }}
+                                </td>
+
+                                <td>
+                                    {{ pair.after.latencia_total }} ms
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <p>Nenhum novo par alcançável foi criado.</p>
+
+        {% endif %}
+
+    </section>
+
+{% endfor %}
